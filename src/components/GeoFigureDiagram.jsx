@@ -1,32 +1,32 @@
 // src/components/GeoFigureDiagram.jsx
 // Renders one of the four basic geometry figures — POINT, LINE, RAY, or
-// LINE SEGMENT — as a labelled SVG, reusing the same visual language
-// (diagram-num / diagram-label classes) as the module's other diagrams.
-// This is the primary visual aid for "identify the figure" and
-// "name it correctly" practice questions.
+// LINE SEGMENT — as a labelled SVG. Uses orient="auto-start-reverse" on
+// the arrow marker so lines cleanly extend in both directions without
+// duplicate or stray rotated lines.
 
-const STROKE = '#4A90D9';
-const DOT_FILL = '#FFD54F';
-const DOT_STROKE = '#FF8F00';
+const STROKE = '#38bdf8';
+const DOT_FILL = '#facc15';
+const DOT_STROKE = '#f59e0b';
 
 export default function GeoFigureDiagram({
   kind = 'segment', // 'point' | 'line' | 'ray' | 'segment'
   labelA = 'A',
   labelB = 'B',
 }) {
-  const y = 70;
-  const x1 = 60, x2 = 220;
+  const y = 72;
+  const x1 = 76;
+  const x2 = 204;
 
   const endpointDot = (x, label) => (
     <g key={label}>
-      <circle cx={x} cy={y} r="6" fill={DOT_FILL} stroke={DOT_STROKE} strokeWidth="2.5" />
+      <circle cx={x} cy={y} r="6.5" fill={DOT_FILL} stroke={DOT_STROKE} strokeWidth="2.5" />
       <text x={x} y={y - 16} textAnchor="middle" className="diagram-label">{label}</text>
     </g>
   );
 
   return (
     <svg
-      viewBox="0 0 280 140"
+      viewBox="0 0 280 130"
       className="geo-figure-diagram"
       role="img"
       aria-label={
@@ -37,8 +37,15 @@ export default function GeoFigureDiagram({
       }
     >
       <defs>
-        <marker id="geo-arrow" markerWidth="9" markerHeight="9" refX="6" refY="4.5" orient="auto">
-          <path d="M0,0 L9,4.5 L0,9 Z" fill={STROKE} />
+        <marker
+          id="geo-arrow"
+          markerWidth="8"
+          markerHeight="8"
+          refX="6"
+          refY="4"
+          orient="auto-start-reverse"
+        >
+          <path d="M0,0 L8,4 L0,8 Z" fill={STROKE} />
         </marker>
       </defs>
 
@@ -46,10 +53,17 @@ export default function GeoFigureDiagram({
 
       {kind === 'line' && (
         <>
-          <line x1={x1 - 26} y1={y} x2={x2 + 26} y2={y} stroke={STROKE} strokeWidth="4"
-            markerStart="url(#geo-arrow)" markerEnd="url(#geo-arrow)"
-            transform={`rotate(180 ${x1 - 26} ${y})`} />
-          <line x1={x1 - 26} y1={y} x2={x2 + 26} y2={y} stroke={STROKE} strokeWidth="4" markerEnd="url(#geo-arrow)" />
+          <line
+            x1={x1 - 42}
+            y1={y}
+            x2={x2 + 42}
+            y2={y}
+            stroke={STROKE}
+            strokeWidth="4"
+            strokeLinecap="round"
+            markerStart="url(#geo-arrow)"
+            markerEnd="url(#geo-arrow)"
+          />
           {endpointDot(x1, labelA)}
           {endpointDot(x2, labelB)}
         </>
@@ -57,7 +71,16 @@ export default function GeoFigureDiagram({
 
       {kind === 'ray' && (
         <>
-          <line x1={x1} y1={y} x2={x2 + 30} y2={y} stroke={STROKE} strokeWidth="4" markerEnd="url(#geo-arrow)" />
+          <line
+            x1={x1}
+            y1={y}
+            x2={x2 + 44}
+            y2={y}
+            stroke={STROKE}
+            strokeWidth="4"
+            strokeLinecap="round"
+            markerEnd="url(#geo-arrow)"
+          />
           {endpointDot(x1, labelA)}
           {endpointDot(x2, labelB)}
         </>
@@ -65,7 +88,7 @@ export default function GeoFigureDiagram({
 
       {kind === 'segment' && (
         <>
-          <line x1={x1} y1={y} x2={x2} y2={y} stroke={STROKE} strokeWidth="4" />
+          <line x1={x1} y1={y} x2={x2} y2={y} stroke={STROKE} strokeWidth="4" strokeLinecap="round" />
           {endpointDot(x1, labelA)}
           {endpointDot(x2, labelB)}
         </>

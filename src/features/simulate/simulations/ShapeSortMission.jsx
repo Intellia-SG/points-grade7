@@ -1,289 +1,400 @@
 // src/features/simulate/simulations/ShapeSortMission.jsx
-// 🌉 Station A: Bridge Mission — Real-world cable & line segment span simulation
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import Button from '../../../components/Button.jsx';
-import HintBubble from '../../../components/HintBubble.jsx';
-import { sounds } from '../../../utils/audio.js';
+// Station A: Park Geometry Scanner — Strictly scroll-free with larger, crisp simulation typography.
+import React, { useState } from 'react';
+import parkSceneImg from '../../../assets/sim/park_scene.jpg';
+import { playClickSound, playCorrectChime, sounds } from '../../../utils/audio.js';
+import { SIM_FEEDBACK_NARRATIONS } from '../../../utils/narration.js';
 
-const MISSIONS = [
+const PARK_ITEMS = [
   {
-    id: 1,
-    title: '🌉 Suspension Bridge Rescue',
-    desc: 'Engineer Aria is designing a suspension bridge! Set Segment 1 and Segment 2 cable lengths to equal the target 24m deck span.',
-    target: 24,
-    fixedSeg: null,
-    defaultVal1: 8,
-    defaultVal2: 10,
-    unit: 'm'
+    id: 'beacon',
+    name: 'Hilltop Star Beacon',
+    emoji: '⭐',
+    correctType: 'Point',
+    notation: 'Point P',
+    endpoints: '0 length · 1 spot',
+    extends: 'Nowhere (no width/length)',
+    measurable: 'No — single location',
+    clue: 'A single glowing marker pinpointing the top of the hill.',
+    hx: 1285,
+    hy: 215,
+    overlayType: 'point',
   },
   {
-    id: 2,
-    title: '🪁 High-Flyer Kite String Span',
-    desc: 'Leo is tying two straight string segments together for a high-flying kite. Adjust both segments to reach exactly 30m total string length.',
-    target: 30,
-    defaultVal1: 12,
-    defaultVal2: 12,
-    unit: 'm'
+    id: 'string',
+    name: 'Kite String Between Posts',
+    emoji: '🪁',
+    correctType: 'Line Segment',
+    notation: 'Segment AB (18 m)',
+    endpoints: '2 fixed ends (A & B)',
+    extends: 'Stops at both posts',
+    measurable: 'Yes! Length = 18 m',
+    clue: 'A taut golden kite string tied securely between two wooden posts.',
+    hx: 800,
+    hy: 545,
+    x1: 533,
+    y1: 545,
+    x2: 1067,
+    y2: 545,
+    overlayType: 'segment',
   },
   {
-    id: 3,
-    title: '🛣️ Highway Barrier Segment Grid',
-    desc: 'Connect two steel barrier line segments along the highway to span exactly 40m without leaving any dangerous gap!',
-    target: 40,
-    defaultVal1: 15,
-    defaultVal2: 15,
-    unit: 'm'
-  }
+    id: 'beam',
+    name: 'Lighthouse Beam',
+    emoji: '🔦',
+    correctType: 'Ray',
+    notation: 'Ray LT',
+    endpoints: '1 start point (Lamp L)',
+    extends: 'Forever 1 way → sky',
+    measurable: 'No — endless one way',
+    clue: 'Starts at lantern (L) and shines endlessly past marker (T).',
+    hx: 430,
+    hy: 185,
+    x1: 250,
+    y1: 238,
+    x2: 1060,
+    y2: 32,
+    overlayType: 'ray',
+  },
+  {
+    id: 'tracks',
+    name: 'Horizon Railway Track',
+    emoji: '🚆',
+    correctType: 'Line',
+    notation: 'Line EF (↔)',
+    endpoints: '0 endpoints',
+    extends: 'Forever BOTH ways (↔)',
+    measurable: 'No — endless both ways',
+    clue: 'A straight railway track stretching endlessly left and right.',
+    hx: 800,
+    hy: 822,
+    x1: 45,
+    y1: 822,
+    x2: 1555,
+    y2: 822,
+    overlayType: 'line',
+  },
 ];
 
-export default function ShapeSortMission({ onComplete }) {
-  const [round, setRound] = useState(0);
-  const [seg1, setSeg1] = useState(8);
-  const [seg2, setSeg2] = useState(10);
-  const [score, setScore] = useState(0);
-  const [tested, setTested] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
-  const [showHint, setShowHint] = useState(false);
+const FIGURE_TYPES = ['Point', 'Line Segment', 'Ray', 'Line'];
+
+export default function ShapeSortMission({ onComplete, playNarration, audioEnabled = true }) {
+  const [selectedId, setSelectedId] = useState('beacon');
+  const [solved, setSolved] = useState({});
   const [feedback, setFeedback] = useState(null);
+  const [notationAnswer, setNotationAnswer] = useState(null);
+  const [stationDone, setStationDone] = useState(false);
 
-  const mission = MISSIONS[round];
-  const totalSpan = seg1 + seg2;
-  const isMatch = totalSpan === mission.target;
+  const selectedItem = PARK_ITEMS.find((i) => i.id === selectedId) || PARK_ITEMS[0];
+  const solvedCount = Object.keys(solved).length;
+  const allObjectsClassified = solvedCount === PARK_ITEMS.length;
 
-  useEffect(() => {
-    if (mission) {
-      setSeg1(mission.defaultVal1);
-      setSeg2(mission.defaultVal2);
-      setTested(false);
-      setIsSuccess(false);
-      setFeedback(null);
-    }
-  }, [round]);
+  const handleSelectHotspot = (id) => {
+    playClickSound();
+    setSelectedId(id);
+    setFeedback(null);
+  };
 
-  if (!mission) return null;
-
-  const handleTest = () => {
-    sounds.click();
-    setTested(true);
-    if (isMatch) {
-      sounds.correct();
-      setIsSuccess(true);
-      setScore(s => s + 1);
-      setFeedback(`🎉 Perfect span! ${seg1}${mission.unit} + ${seg2}${mission.unit} = ${mission.target}${mission.unit}! The bridge is rock solid!`);
+  const handleClassify = (choice) => {
+    if (solved[selectedItem.id]) return;
+    playClickSound();
+    if (choice === selectedItem.correctType) {
+      playCorrectChime();
+      const nextSolved = { ...solved, [selectedItem.id]: true };
+      setSolved(nextSolved);
+      setFeedback({
+        ok: true,
+        text: `✓ ${selectedItem.name} = ${selectedItem.correctType} (${selectedItem.notation})!`,
+      });
+      if (audioEnabled) {
+        playNarration?.(SIM_FEEDBACK_NARRATIONS.stationAItemCorrect(selectedItem.name));
+      }
+      const nextUnsolved = PARK_ITEMS.find((item) => !nextSolved[item.id]);
+      if (nextUnsolved) {
+        setTimeout(() => setSelectedId(nextUnsolved.id), 650);
+      }
     } else {
       sounds.wrong();
-      setIsSuccess(false);
-      const diff = mission.target - totalSpan;
-      if (diff > 0) {
-        setFeedback(`⚠️ Total span is ${totalSpan}${mission.unit}, which is ${diff}${mission.unit} short of the ${mission.target}${mission.unit} target! Increase the segment lengths.`);
-      } else {
-        setFeedback(`⚠️ Total span is ${totalSpan}${mission.unit}, which is ${Math.abs(diff)}${mission.unit} over the ${mission.target}${mission.unit} target! Decrease segment lengths.`);
+      setFeedback({
+        ok: false,
+        text: `Not ${choice}! Check endpoints (${selectedItem.endpoints}) and direction.`,
+      });
+      if (audioEnabled) {
+        playNarration?.(SIM_FEEDBACK_NARRATIONS.tryAdjust);
       }
     }
   };
 
-  const handleNext = () => {
-    if (round + 1 >= MISSIONS.length) {
-      onComplete?.(score + (isSuccess ? 1 : 0));
+  const handleNotationQuiz = (opt) => {
+    playClickSound();
+    setNotationAnswer(opt);
+    if (opt === 'Ray LT') {
+      playCorrectChime();
+      setStationDone(true);
+      if (audioEnabled) {
+        playNarration?.(SIM_FEEDBACK_NARRATIONS.stationAComplete);
+      }
     } else {
-      setRound(r => r + 1);
+      sounds.wrong();
     }
   };
 
-  const pct = Math.min(100, Math.max(0, Math.round((totalSpan / mission.target) * 100)));
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', flex: 1, gap: 12 }}>
-      {/* ── Top Scenario Box ── */}
-      <div style={{
-        background: 'rgba(255, 255, 255, 0.04)',
-        border: '1.5px solid rgba(255, 255, 255, 0.12)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '12px 16px',
-        display: 'flex',
-        justify: 'space-between',
-        alignItems: 'center',
-        gap: 12
-      }}>
-        <div>
-          <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--gold)', fontFamily: 'var(--font-display)', marginBottom: 3 }}>
-            {mission.title}
+    <div className="w-full h-full flex flex-col justify-between gap-2 text-white select-none overflow-hidden">
+      {/* Top Status Strip */}
+      <div className="bg-[#120728]/95 border border-purple-400/30 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 shrink-0">
+        <span className="text-xs sm:text-sm font-extrabold text-slate-100">
+          Click each object in the park image &amp; classify ({solvedCount}/4 found)
+        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {PARK_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              onClick={() => handleSelectHotspot(item.id)}
+              className={`px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-extrabold border transition cursor-pointer ${
+                solved[item.id]
+                  ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                  : selectedId === item.id
+                  ? 'bg-amber-400/25 border-amber-400 text-amber-200'
+                  : 'bg-white/5 border-white/15 text-slate-300'
+              }`}
+            >
+              {item.emoji} {solved[item.id] ? '✓' : '?'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Main Split: Left 16:9 Interactive Park Image, Right Scroll-Free Inspector */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 flex-1 min-h-0 overflow-hidden">
+        <div className="md:col-span-7 flex items-center justify-center min-h-0 overflow-hidden">
+          <div className="relative w-full aspect-video max-h-full rounded-2xl overflow-hidden border-2 border-cyan-400/40 bg-[#0b0620] shadow-lg">
+            <img
+              src={parkSceneImg}
+              alt="Interactive twilight park with lighthouse ray, kite string segment, hilltop star point, and railway line"
+              className="w-full h-full object-fill block"
+            />
+
+            <svg viewBox="0 0 1600 900" className="absolute inset-0 w-full h-full">
+              <defs>
+                <marker id="sim-a-arrow" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto-start-reverse">
+                  <path d="M0,0 L10,5 L0,10 Z" fill="#38bdf8" />
+                </marker>
+              </defs>
+
+              {PARK_ITEMS.map((item) => {
+                const isSel = item.id === selectedId;
+                const isDone = Boolean(solved[item.id]);
+                const strokeColor = isDone ? '#4ade80' : isSel ? '#facc15' : 'rgba(255,255,255,0.65)';
+
+                return (
+                  <g key={item.id} onClick={() => handleSelectHotspot(item.id)} style={{ cursor: 'pointer' }}>
+                    {item.overlayType === 'segment' && (
+                      <>
+                        <line
+                          x1={item.x1}
+                          y1={item.y1}
+                          x2={item.x2}
+                          y2={item.y2}
+                          stroke={strokeColor}
+                          strokeWidth={isSel ? 10 : 6}
+                          strokeDasharray={isSel || isDone ? 'none' : '12 10'}
+                        />
+                        <circle cx={item.x1} cy={item.y1} r="16" fill="#facc15" stroke="#0c0424" strokeWidth="4" />
+                        <circle cx={item.x2} cy={item.y2} r="16" fill="#facc15" stroke="#0c0424" strokeWidth="4" />
+                        <text x={item.x1 - 36} y={item.y1 - 24} fill="#fef08a" fontSize="34" fontWeight="900">A</text>
+                        <text x={item.x2 + 16} y={item.y2 - 24} fill="#fef08a" fontSize="34" fontWeight="900">B</text>
+                      </>
+                    )}
+
+                    {item.overlayType === 'ray' && (
+                      <>
+                        <line
+                          x1={item.x1}
+                          y1={item.y1}
+                          x2={item.x2}
+                          y2={item.y2}
+                          stroke={strokeColor}
+                          strokeWidth={isSel ? 10 : 6}
+                          markerEnd="url(#sim-a-arrow)"
+                        />
+                        <circle cx={item.x1} cy={item.y1} r="16" fill="#facc15" stroke="#0c0424" strokeWidth="4" />
+                        <circle cx={650} cy={136} r="12" fill="#38bdf8" stroke="#0c0424" strokeWidth="3" />
+                        <text x={item.x1 - 40} y={item.y1 - 20} fill="#fef08a" fontSize="34" fontWeight="900">L</text>
+                        <text x={655} y={110} fill="#bae6fd" fontSize="34" fontWeight="900">T</text>
+                      </>
+                    )}
+
+                    {item.overlayType === 'line' && (
+                      <>
+                        <line
+                          x1={item.x1}
+                          y1={item.y1}
+                          x2={item.x2}
+                          y2={item.y2}
+                          stroke={strokeColor}
+                          strokeWidth={isSel ? 10 : 6}
+                          markerStart="url(#sim-a-arrow)"
+                          markerEnd="url(#sim-a-arrow)"
+                        />
+                        <circle cx={420} cy={item.y1} r="14" fill="#facc15" stroke="#0c0424" strokeWidth="3" />
+                        <circle cx={1180} cy={item.y2} r="14" fill="#facc15" stroke="#0c0424" strokeWidth="3" />
+                        <text x={410} y={item.y1 - 24} fill="#fef08a" fontSize="34" fontWeight="900">E</text>
+                        <text x={1170} y={item.y2 - 24} fill="#fef08a" fontSize="34" fontWeight="900">F</text>
+                      </>
+                    )}
+
+                    {item.overlayType === 'point' && (
+                      <>
+                        <circle
+                          cx={item.hx}
+                          cy={item.hy}
+                          r={isSel ? 48 : 38}
+                          fill="rgba(250,204,21,0.18)"
+                          stroke={strokeColor}
+                          strokeWidth="6"
+                        />
+                        <text x={item.hx + 45} y={item.hy - 26} fill="#fef08a" fontSize="36" fontWeight="900">P</text>
+                      </>
+                    )}
+
+                    <g transform={`translate(${item.hx}, ${item.hy})`}>
+                      <circle
+                        r="34"
+                        fill={isDone ? '#16a34a' : isSel ? '#facc15' : '#1e1b4b'}
+                        stroke="#ffffff"
+                        strokeWidth="4"
+                        opacity="0.95"
+                      />
+                      <text
+                        y="11"
+                        textAnchor="middle"
+                        fill={isSel && !isDone ? '#0c0424' : '#ffffff'}
+                        fontSize="30"
+                        fontWeight="900"
+                      >
+                        {isDone ? '✓' : item.emoji}
+                      </text>
+                    </g>
+                  </g>
+                );
+              })}
+            </svg>
           </div>
-          <div style={{ fontSize: '0.98rem', color: 'var(--color-text-muted)', lineHeight: 1.35 }}>
-            {mission.desc}
-          </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-          <span style={{ fontSize: '0.9rem', fontWeight: 700, padding: '4px 10px', background: 'rgba(255,193,7,0.15)', border: '1px solid rgba(255,193,7,0.3)', borderRadius: 'var(--radius-pill)', color: 'var(--gold)' }}>
-            🎯 {round + 1}/{MISSIONS.length}
-          </span>
-          <span style={{ fontSize: '0.9rem', fontWeight: 700, padding: '4px 10px', background: 'rgba(0,230,118,0.15)', border: '1px solid rgba(0,230,118,0.3)', borderRadius: 'var(--radius-pill)', color: '#00e676' }}>
-            ⭐ {score}
-          </span>
-        </div>
-      </div>
 
-      {/* ── Formula Cards Display Row ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 24px 1fr 24px 1fr', alignItems: 'center', gap: 6, textAlign: 'center' }}>
-        <div style={{ background: 'rgba(103, 58, 183, 0.25)', border: '1.5px solid rgba(149, 117, 205, 0.4)', borderRadius: 'var(--radius-md)', padding: '10px 8px' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Segment 1</div>
-          <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#B388FF', fontFamily: 'var(--font-display)', marginTop: 2 }}>{seg1} {mission.unit}</div>
-        </div>
-        <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--color-text-muted)' }}>+</div>
-        <div style={{ background: 'rgba(33, 150, 243, 0.25)', border: '1.5px solid rgba(100, 181, 246, 0.4)', borderRadius: 'var(--radius-md)', padding: '10px 8px' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Segment 2</div>
-          <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#80D8FF', fontFamily: 'var(--font-display)', marginTop: 2 }}>{seg2} {mission.unit}</div>
-        </div>
-        <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--color-text-muted)' }}>=</div>
-        <div style={{ background: isMatch ? 'rgba(0, 230, 118, 0.25)' : 'rgba(255, 152, 0, 0.25)', border: `1.5px solid ${isMatch ? '#00e676' : '#ffb74d'}`, borderRadius: 'var(--radius-md)', padding: '10px 8px' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Span (Goal: {mission.target}{mission.unit})</div>
-          <div style={{ fontSize: '1.4rem', fontWeight: 800, color: isMatch ? '#00e676' : '#FFD54F', fontFamily: 'var(--font-display)', marginTop: 2 }}>{totalSpan} {mission.unit}</div>
-        </div>
-      </div>
+        {/* Right Geometry Inspector — strictly overflow-hidden, larger crisp text */}
+        <div className="md:col-span-5 bg-[#120728]/95 border border-purple-400/30 rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between gap-1.5 overflow-hidden">
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="font-display font-black text-sm sm:text-base text-amber-300 flex items-center gap-1.5 truncate">
+                <span>{selectedItem.emoji}</span>
+                <span className="truncate">{selectedItem.name}</span>
+              </span>
+              {solved[selectedItem.id] && (
+                <span className="text-xs font-black bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 px-2 py-0.5 rounded-full shrink-0">
+                  {selectedItem.correctType} ✓
+                </span>
+              )}
+            </div>
 
-      {/* ── Progress Bar ── */}
-      <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: 'var(--radius-md)', padding: '10px 14px', border: '1px solid rgba(255,255,255,0.08)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', fontWeight: 700, color: 'var(--color-text-muted)', marginBottom: 6 }}>
-          <span>Span Progress</span>
-          <span style={{ color: isMatch ? '#00e676' : 'var(--gold)' }}>{totalSpan} / {mission.target} {mission.unit} target</span>
-        </div>
-        <div style={{ height: 14, background: 'rgba(255,255,255,0.1)', borderRadius: 7, overflow: 'hidden' }}>
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${pct}%` }}
-            transition={{ type: 'spring', stiffness: 120 }}
-            style={{
-              height: '100%',
-              background: isMatch ? 'linear-gradient(90deg, #00e676, #69f0ae)' : 'linear-gradient(90deg, #FFC107, #FF9800)',
-              borderRadius: 7
-            }}
-          />
-        </div>
-      </div>
+            <p className="text-xs sm:text-sm text-slate-100 font-bold leading-snug">
+              {selectedItem.clue}
+            </p>
 
-      {/* ── Interactive Live Canvas (Bridge Graphic) ── */}
-      <div style={{
-        background: 'radial-gradient(ellipse at bottom, #1a237e 0%, #0d47a1 50%, #00102a 100%)',
-        border: '1.5px solid rgba(255,255,255,0.15)',
-        borderRadius: 'var(--radius-lg)',
-        height: 160,
-        position: 'relative',
-        overflow: 'hidden',
-        display: 'flex',
-        alignItems: 'center',
-        justify: 'center'
-      }}>
-        <svg width="100%" height="100%" viewBox="0 0 500 160">
-          {/* Water */}
-          <rect x="0" y="120" width="500" height="40" fill="#0d47a1" opacity="0.6" />
-          <path d="M0 135 Q 125 125 250 135 T 500 135 L 500 160 L 0 160 Z" fill="#1565c0" opacity="0.4" />
+            <div className="bg-[#0b041c] border border-white/15 rounded-xl p-2 text-xs sm:text-sm space-y-1">
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-400 font-bold">Ends:</span>
+                <span className="text-cyan-200 font-extrabold text-right">{selectedItem.endpoints}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-400 font-bold">Path:</span>
+                <span className="text-amber-200 font-extrabold text-right">{selectedItem.extends}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-400 font-bold">Ruler?:</span>
+                <span className="text-emerald-200 font-extrabold text-right">{selectedItem.measurable}</span>
+              </div>
+            </div>
 
-          {/* Left & Right Bridge Towers */}
-          <rect x="50" y="30" width="20" height="90" fill="#424242" rx="3" />
-          <rect x="430" y="30" width="20" height="90" fill="#424242" rx="3" />
-          <line x1="60" y1="30" x2="60" y2="120" stroke="#757575" strokeWidth="2" />
-          <line x1="440" y1="30" x2="440" y2="120" stroke="#757575" strokeWidth="2" />
-
-          {/* Bridge Deck Line Segment */}
-          <line x1="40" y1="110" x2="460" y2="110" stroke="#bdbdbd" strokeWidth="6" strokeLinecap="round" />
-
-          {/* Anchor Points */}
-          <circle cx="60" cy="110" r="7" fill="#FFC107" stroke="#FFF" strokeWidth="2" />
-          <text x="60" y="130" fill="#FFC107" fontSize="12" fontWeight="bold" textAnchor="middle">Point A</text>
-
-          {/* Mid point determined by seg1 ratio */}
-          {(() => {
-            const midX = 60 + Math.min(380, (seg1 / mission.target) * 380);
-            return (
+            {!allObjectsClassified && (
               <>
-                {/* Cable Segment 1 (Purple) */}
-                <line x1="60" y1="35" x2={midX} y2="110" stroke="#B388FF" strokeWidth="4" strokeDasharray={isMatch ? "none" : "4"} />
-                <line x1="60" y1="110" x2={midX} y2="110" stroke="#B388FF" strokeWidth="6" />
-
-                {/* Point B */}
-                <circle cx={midX} cy="110" r="7" fill="#80D8FF" stroke="#FFF" strokeWidth="2" />
-                <text x={midX} y="130" fill="#80D8FF" fontSize="12" fontWeight="bold" textAnchor="middle">Point B</text>
-
-                {/* Cable Segment 2 (Blue) */}
-                <line x1="440" y1="35" x2={midX} y2="110" stroke="#80D8FF" strokeWidth="4" strokeDasharray={isMatch ? "none" : "4"} />
-                <line x1={midX} y1="110" x2="440" y2="110" stroke="#80D8FF" strokeWidth="6" />
-
-                {/* Point C */}
-                <circle cx="440" cy="110" r="7" fill="#FFC107" stroke="#FFF" strokeWidth="2" />
-                <text x="440" y="130" fill="#FFC107" fontSize="12" fontWeight="bold" textAnchor="middle">Point C</text>
+                <p className="text-xs sm:text-sm font-display font-black text-cyan-300 uppercase tracking-wide mt-0.5">
+                  Classify this object:
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {FIGURE_TYPES.map((type) => {
+                    const isSolvedHere = solved[selectedItem.id] && selectedItem.correctType === type;
+                    return (
+                      <button
+                        key={type}
+                        disabled={Boolean(solved[selectedItem.id])}
+                        onClick={() => handleClassify(type)}
+                        className={`py-2 px-2 rounded-xl border-2 text-sm sm:text-base font-display font-black transition cursor-pointer ${
+                          isSolvedHere
+                            ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200'
+                            : 'bg-white/5 hover:bg-amber-400/15 border-white/15 hover:border-amber-400/60 text-white'
+                        } disabled:cursor-default`}
+                      >
+                        {type}
+                      </button>
+                    );
+                  })}
+                </div>
               </>
-            );
-          })()}
-        </svg>
-      </div>
-
-      {/* ── Interactive Stepper Controls ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        {/* Stepper 1 */}
-        <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 'var(--radius-md)', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#B388FF' }}>Segment 1</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button
-              onClick={() => { sounds.click(); setSeg1(s => Math.max(1, s - 1)); setTested(false); }}
-              disabled={isSuccess}
-              style={{ width: 38, height: 38, borderRadius: '50%', background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', fontSize: '1.4rem', cursor: 'pointer', fontWeight: 'bold' }}
-            >-</button>
-            <span style={{ fontSize: '1.25rem', fontWeight: 800, minWidth: 40, textAlign: 'center', color: '#FFF' }}>{seg1}{mission.unit}</span>
-            <button
-              onClick={() => { sounds.click(); setSeg1(s => Math.min(mission.target, s + 1)); setTested(false); }}
-              disabled={isSuccess}
-              style={{ width: 38, height: 38, borderRadius: '50%', background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', fontSize: '1.4rem', cursor: 'pointer', fontWeight: 'bold' }}
-            >+</button>
+            )}
           </div>
-        </div>
 
-        {/* Stepper 2 */}
-        <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 'var(--radius-md)', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#80D8FF' }}>Segment 2</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button
-              onClick={() => { sounds.click(); setSeg2(s => Math.max(1, s - 1)); setTested(false); }}
-              disabled={isSuccess}
-              style={{ width: 38, height: 38, borderRadius: '50%', background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', fontSize: '1.4rem', cursor: 'pointer', fontWeight: 'bold' }}
-            >-</button>
-            <span style={{ fontSize: '1.25rem', fontWeight: 800, minWidth: 40, textAlign: 'center', color: '#FFF' }}>{seg2}{mission.unit}</span>
-            <button
-              onClick={() => { sounds.click(); setSeg2(s => Math.min(mission.target, s + 1)); setTested(false); }}
-              disabled={isSuccess}
-              style={{ width: 38, height: 38, borderRadius: '50%', background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', fontSize: '1.4rem', cursor: 'pointer', fontWeight: 'bold' }}
-            >+</button>
-          </div>
-        </div>
-      </div>
+          {feedback && !allObjectsClassified && (
+            <div
+              className={`rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold border ${
+                feedback.ok
+                  ? 'bg-emerald-950/80 border-emerald-400/60 text-emerald-200'
+                  : 'bg-rose-950/80 border-rose-400/60 text-rose-200'
+              }`}
+            >
+              {feedback.text}
+            </div>
+          )}
 
-      {/* ── Feedback banner ── */}
-      {feedback && (
-        <div style={{
-          padding: '10px 14px',
-          borderRadius: 'var(--radius-md)',
-          background: isSuccess ? 'rgba(0,230,118,0.14)' : 'rgba(255,152,0,0.14)',
-          border: `1px solid ${isSuccess ? 'rgba(0,230,118,0.4)' : 'rgba(255,152,0,0.4)'}`,
-          color: '#FFF',
-          fontSize: '0.98rem',
-          fontWeight: 600,
-          textAlign: 'center'
-        }}>
-          {feedback}
+          {allObjectsClassified && (
+            <div className="bg-amber-950/45 border border-amber-400/60 rounded-xl p-2.5 fade-in-up">
+              <p className="text-xs sm:text-sm font-black text-amber-300 mb-1.5 leading-snug">
+                Step 2: Beam starts at Lamp L &amp; passes through T. Name it:
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {['Ray LT', 'Ray TL'].map((opt) => (
+                  <button
+                    key={opt}
+                    onClick={() => handleNotationQuiz(opt)}
+                    className={`py-2 px-2 rounded-xl border-2 text-sm sm:text-base font-display font-black cursor-pointer transition ${
+                      notationAnswer === opt
+                        ? opt === 'Ray LT'
+                          ? 'bg-emerald-500/30 border-emerald-400 text-emerald-200'
+                          : 'bg-rose-500/30 border-rose-400 text-rose-200'
+                        : 'bg-white/10 border-white/20 text-white hover:border-amber-400'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+              {notationAnswer === 'Ray TL' && (
+                <p className="text-xs text-rose-300 font-bold mt-1">
+                  A ray name always begins at its starting endpoint (L)!
+                </p>
+              )}
+              {stationDone && (
+                <button
+                  onClick={onComplete}
+                  className="btn-gold w-full mt-2 py-2 text-sm sm:text-base font-black rounded-full cursor-pointer"
+                >
+                  Complete Station A ✓
+                </button>
+              )}
+            </div>
+          )}
         </div>
-      )}
-
-      {/* ── Bottom Action Button ── */}
-      <div style={{ marginTop: 'auto', paddingTop: 6, display: 'flex', gap: 10 }}>
-        {!isSuccess ? (
-          <Button variant="primary" size="lg" onClick={handleTest} style={{ flex: 1, fontSize: '1.1rem' }}>
-            🌉 Test Bridge Cable Span
-          </Button>
-        ) : (
-          <Button variant="primary" size="lg" onClick={handleNext} style={{ flex: 1, fontSize: '1.1rem' }}>
-            {round + 1 >= MISSIONS.length ? 'Finish Station A ⭐' : 'Next Mission →'}
-          </Button>
-        )}
       </div>
     </div>
   );

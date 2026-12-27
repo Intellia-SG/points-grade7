@@ -22,7 +22,7 @@ export const WONDER_QUESTIONS = [
   },
   {
     emoji: '🦉',
-    question: 'Why do detectives — and mathematicians — need to know the exact names for points, lines, rays, segments, and angles?',
+    question: 'Why do detectives and mathematicians need to know the exact names for points, lines, rays, segments, and angles?',
     subtext: 'From kite strings to constellations, naming shapes precisely is how you describe the world exactly!',
   },
 ];

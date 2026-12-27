@@ -1,299 +1,308 @@
 // src/features/simulate/simulations/AngleBuilderMission.jsx
-// 🚀 Station B: Space Mission — Real-world satellite ray beam & angle simulation
+// Station B: Harbor Angle Lab — Scroll-free with larger, crisp Grade 7 simulation text.
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import Button from '../../../components/Button.jsx';
-import HintBubble from '../../../components/HintBubble.jsx';
-import { sounds } from '../../../utils/audio.js';
+import harborSceneImg from '../../../assets/sim/harbor_scene.jpg';
+import { playClickSound, playCorrectChime, sounds } from '../../../utils/audio.js';
+import { SIM_FEEDBACK_NARRATIONS } from '../../../utils/narration.js';
 
-const MISSIONS = [
+const ROUNDS = [
   {
     id: 1,
-    title: '🚀 Space Station Laser Beam',
-    desc: 'Aim the solar energy ray beam from Earth station at an ACUTE angle of 45° to recharge orbital Satellite Alpha!',
-    targetDeg: 45,
-    targetType: 'Acute Angle (< 90°)',
-    defaultDeg: 20
+    title: '⛵ Drawbridge Boat Clearance',
+    desc: 'Raise the drawbridge arm to an ACUTE angle of 42° so sailboats clear safely.',
+    targetDeg: 42,
+    targetType: 'Acute',
+    defaultDeg: 15,
+    hint: 'An acute angle is strictly greater than 0° and less than 90°.',
   },
   {
     id: 2,
-    title: '🛰️ Deep Space Telescope Array',
-    desc: 'Rotate the optical communication ray to form a RIGHT angle of 90° to lock on deep space Station Beta!',
+    title: '🏗️ Cargo Crane Vertical Lock',
+    desc: 'Set the crane boom to a RIGHT angle of 90° perpendicular to the dock.',
     targetDeg: 90,
-    targetType: 'Right Angle (= 90°)',
-    defaultDeg: 45
+    targetType: 'Right',
+    defaultDeg: 55,
+    hint: 'A right angle forms a square 90° corner.',
   },
   {
     id: 3,
-    title: '🪐 Solar Sail Beam Alignment',
-    desc: 'Adjust the solar reflector ray to an OBTUSE angle of 135° to power up the Jupiter Explorer probe!',
-    targetDeg: 135,
-    targetType: 'Obtuse Angle (90°–180°)',
-    defaultDeg: 90
-  }
+    title: '🚨 Lighthouse Outer Buoy Sweep',
+    desc: 'Sweep the lighthouse beam past 180° to a REFLEX angle of 235° to reach the buoy.',
+    targetDeg: 235,
+    targetType: 'Reflex',
+    defaultDeg: 160,
+    hint: 'A reflex angle bends past 180° (between 180° and 360°).',
+  },
 ];
 
-function getAngleType(deg) {
-  if (deg < 90) return 'Acute Angle';
-  if (deg === 90) return 'Right Angle';
-  if (deg < 180) return 'Obtuse Angle';
-  if (deg === 180) return 'Straight Line';
-  return 'Reflex Angle';
+const ANGLE_TYPES = ['Acute', 'Right', 'Obtuse', 'Straight', 'Reflex'];
+
+function classifyDeg(deg) {
+  if (deg < 90) return 'Acute';
+  if (deg === 90) return 'Right';
+  if (deg < 180) return 'Obtuse';
+  if (deg === 180) return 'Straight';
+  return 'Reflex';
 }
 
-export default function AngleBuilderMission({ onComplete }) {
-  const [round, setRound] = useState(0);
-  const [deg, setDeg] = useState(20);
-  const [score, setScore] = useState(0);
-  const [isSuccess, setIsSuccess] = useState(false);
+export default function AngleBuilderMission({ onComplete, playNarration, audioEnabled = true }) {
+  const [roundIdx, setRoundIdx] = useState(0);
+  const [deg, setDeg] = useState(15);
+  const [selectedType, setSelectedType] = useState(null);
+  const [roundPassed, setRoundPassed] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
-  const mission = MISSIONS[round];
-  const currentType = getAngleType(deg);
-  const isMatch = deg === mission.targetDeg;
+  const round = ROUNDS[roundIdx];
+  const liveType = classifyDeg(deg);
 
   useEffect(() => {
-    if (mission) {
-      setDeg(mission.defaultDeg);
-      setIsSuccess(false);
-      setFeedback(null);
-    }
-  }, [round]);
+    setDeg(round.defaultDeg);
+    setSelectedType(null);
+    setRoundPassed(false);
+    setFeedback(null);
+  }, [roundIdx, round.defaultDeg]);
 
-  if (!mission) return null;
+  const adjustDeg = (delta) => {
+    if (roundPassed) return;
+    playClickSound();
+    setDeg((d) => Math.max(5, Math.min(350, d + delta)));
+    setFeedback(null);
+  };
 
-  const handleFire = () => {
-    sounds.click();
-    if (isMatch) {
-      sounds.correct();
-      setIsSuccess(true);
-      setScore(s => s + 1);
-      setFeedback(`🎉 Direct hit! Fired energy ray at ${deg}° (${currentType}). Satellite powered up 100%!`);
+  const handleVerify = () => {
+    playClickSound();
+    const angleOk = deg === round.targetDeg;
+    const typeOk = selectedType === round.targetType;
+
+    if (angleOk && typeOk) {
+      playCorrectChime();
+      setRoundPassed(true);
+      setFeedback({
+        ok: true,
+        text: `✓ Locked at ${deg}° (${round.targetType} Angle)! Harbor operation cleared!`,
+      });
+      if (roundIdx === ROUNDS.length - 1 && audioEnabled) {
+        playNarration?.(SIM_FEEDBACK_NARRATIONS.stationBComplete);
+      }
+    } else if (!angleOk) {
+      sounds.wrong();
+      const diff = round.targetDeg - deg;
+      setFeedback({
+        ok: false,
+        text: `Beam is at ${deg}° (${diff > 0 ? `${diff}° too low` : `${Math.abs(diff)}° too high`}). Aim for ${round.targetDeg}°!`,
+      });
+      if (audioEnabled) playNarration?.(SIM_FEEDBACK_NARRATIONS.tryAdjust);
     } else {
       sounds.wrong();
-      setIsSuccess(false);
-      const diff = mission.targetDeg - deg;
-      if (diff > 0) {
-        setFeedback(`⚠️ Beam missed! Current angle is ${deg}° (${currentType}), which is ${diff}° below the ${mission.targetDeg}° target. Increase the ray angle!`);
-      } else {
-        setFeedback(`⚠️ Beam missed! Current angle is ${deg}° (${currentType}), which is ${Math.abs(diff)}° above the ${mission.targetDeg}° target. Decrease the ray angle!`);
-      }
+      setFeedback({
+        ok: false,
+        text: `Angle ${deg}° is exact, but check your classification! ${round.hint}`,
+      });
+      if (audioEnabled) playNarration?.(SIM_FEEDBACK_NARRATIONS.tryAdjust);
     }
   };
 
   const handleNext = () => {
-    if (round + 1 >= MISSIONS.length) {
-      onComplete?.(score + (isSuccess ? 1 : 0));
+    playClickSound();
+    if (roundIdx + 1 >= ROUNDS.length) {
+      onComplete?.();
     } else {
-      setRound(r => r + 1);
+      setRoundIdx((i) => i + 1);
     }
   };
 
-  const pct = Math.min(100, Math.max(0, Math.round((deg / mission.targetDeg) * 100)));
-
-  // SVG Ray coordinates math (origin at x=80, y=130)
+  const cx = 290;
+  const cy = 105;
+  const r = 75;
   const rad = (deg * Math.PI) / 180;
-  const rayLength = 160;
-  const rayX = 80 + rayLength * Math.cos(rad);
-  const rayY = 130 - rayLength * Math.sin(rad);
+  const rayX = cx + (r + 16) * Math.cos(rad);
+  const rayY = cy - (r + 16) * Math.sin(rad);
 
-  // Target satellite coords
-  const targetRad = (mission.targetDeg * Math.PI) / 180;
-  const targetX = 80 + rayLength * Math.cos(targetRad);
-  const targetY = 130 - rayLength * Math.sin(targetRad);
+  const targetRad = (round.targetDeg * Math.PI) / 180;
+  const targetX = cx + (r + 16) * Math.cos(targetRad);
+  const targetY = cy - (r + 16) * Math.sin(targetRad);
+
+  const arcR = 42;
+  const arcEndX = cx + arcR * Math.cos(rad);
+  const arcEndY = cy - arcR * Math.sin(rad);
+  const largeArc = deg > 180 ? 1 : 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', flex: 1, gap: 12 }}>
-      {/* ── Top Scenario Box ── */}
-      <div style={{
-        background: 'rgba(255, 255, 255, 0.04)',
-        border: '1.5px solid rgba(255, 255, 255, 0.12)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '12px 16px',
-        display: 'flex',
-        justify: 'space-between',
-        alignItems: 'center',
-        gap: 12
-      }}>
-        <div>
-          <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--gold)', fontFamily: 'var(--font-display)', marginBottom: 3 }}>
-            {mission.title}
-          </div>
-          <div style={{ fontSize: '0.98rem', color: 'var(--color-text-muted)', lineHeight: 1.35 }}>
-            {mission.desc}
-          </div>
+    <div className="w-full h-full flex flex-col justify-between gap-2 text-white select-none overflow-hidden">
+      {/* Top Scenario Strip */}
+      <div className="bg-[#120728]/95 border border-purple-400/30 rounded-xl px-3.5 py-2 flex items-center justify-between gap-3 shrink-0">
+        <div className="min-w-0">
+          <div className="font-display font-black text-sm sm:text-base text-amber-300">{round.title}</div>
+          <p className="text-xs sm:text-sm text-slate-100 font-bold leading-snug">{round.desc}</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-          <span style={{ fontSize: '0.9rem', fontWeight: 700, padding: '4px 10px', background: 'rgba(255,193,7,0.15)', border: '1px solid rgba(255,193,7,0.3)', borderRadius: 'var(--radius-pill)', color: 'var(--gold)' }}>
-            🎯 {round + 1}/{MISSIONS.length}
-          </span>
-          <span style={{ fontSize: '0.9rem', fontWeight: 700, padding: '4px 10px', background: 'rgba(0,230,118,0.15)', border: '1px solid rgba(0,230,118,0.3)', borderRadius: 'var(--radius-pill)', color: '#00e676' }}>
-            ⭐ {score}
-          </span>
-        </div>
+        <span className="font-mono font-black text-xs sm:text-sm bg-amber-400/15 border border-amber-400/40 text-amber-300 px-3 py-1 rounded-full shrink-0">
+          Task {roundIdx + 1} / {ROUNDS.length}
+        </span>
       </div>
 
-      {/* ── Live Math Formula Display Row ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, textAlign: 'center' }}>
-        <div style={{ background: 'rgba(33, 150, 243, 0.25)', border: '1.5px solid rgba(100, 181, 246, 0.4)', borderRadius: 'var(--radius-md)', padding: '10px 8px' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Ray Origin</div>
-          <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#80D8FF', fontFamily: 'var(--font-display)', marginTop: 2 }}>🌍 Earth Station</div>
-        </div>
-        <div style={{ background: 'rgba(156, 39, 176, 0.25)', border: '1.5px solid rgba(206, 147, 216, 0.4)', borderRadius: 'var(--radius-md)', padding: '10px 8px' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Ray Angle</div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#EA80FC', fontFamily: 'var(--font-display)', marginTop: 2 }}>{deg}°</div>
-        </div>
-        <div style={{ background: isMatch ? 'rgba(0, 230, 118, 0.25)' : 'rgba(255, 193, 7, 0.25)', border: `1.5px solid ${isMatch ? '#00e676' : '#FFC107'}`, borderRadius: 'var(--radius-md)', padding: '10px 8px' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Type (Goal: {mission.targetDeg}°)</div>
-          <div style={{ fontSize: '1.15rem', fontWeight: 800, color: isMatch ? '#00e676' : '#FFD54F', fontFamily: 'var(--font-display)', marginTop: 2 }}>{currentType}</div>
-        </div>
-      </div>
+      {/* Interactive Harbor Image + Live 360° Protractor SVG */}
+      <div className="relative rounded-2xl overflow-hidden border-2 border-cyan-400/40 flex-1 min-h-[140px] bg-[#090418]">
+        <img
+          src={harborSceneImg}
+          alt="Harbor signal tower and twilight water backdrop"
+          className="absolute inset-0 w-full h-full object-cover opacity-80"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#090418]/70 via-transparent to-[#090418]/40" />
 
-      {/* ── Progress Bar ── */}
-      <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: 'var(--radius-md)', padding: '10px 14px', border: '1px solid rgba(255,255,255,0.08)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', fontWeight: 700, color: 'var(--color-text-muted)', marginBottom: 6 }}>
-          <span>Beam Alignment Progress</span>
-          <span style={{ color: isMatch ? '#00e676' : 'var(--gold)' }}>{deg}° / {mission.targetDeg}° target</span>
-        </div>
-        <div style={{ height: 14, background: 'rgba(255,255,255,0.1)', borderRadius: 7, overflow: 'hidden' }}>
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${pct}%` }}
-            transition={{ type: 'spring', stiffness: 120 }}
-            style={{
-              height: '100%',
-              background: isMatch ? 'linear-gradient(90deg, #00e676, #69f0ae)' : 'linear-gradient(90deg, #9C27B0, #E040FB)',
-              borderRadius: 7
-            }}
-          />
-        </div>
-      </div>
-
-      {/* ── Interactive Space SVG Canvas ── */}
-      <div style={{
-        background: 'radial-gradient(ellipse at bottom left, #12005e 0%, #04001c 70%, #000000 100%)',
-        border: '1.5px solid rgba(255,255,255,0.15)',
-        borderRadius: 'var(--radius-lg)',
-        height: 165,
-        position: 'relative',
-        overflow: 'hidden'
-      }}>
-        <svg width="100%" height="100%" viewBox="0 0 450 165">
-          {/* Background Stars */}
-          <circle cx="50" cy="30" r="1.5" fill="#FFF" opacity="0.8" />
-          <circle cx="180" cy="20" r="1" fill="#FFF" opacity="0.6" />
-          <circle cx="320" cy="40" r="2" fill="#FFD54F" opacity="0.9" />
-          <circle cx="400" cy="70" r="1.5" fill="#FFF" opacity="0.7" />
-
-          {/* Earth Base Ray Origin (Point) */}
-          <circle cx="80" cy="130" r="12" fill="#2196F3" stroke="#90CAF9" strokeWidth="3" />
-          <text x="80" y="152" fill="#90CAF9" fontSize="11" fontWeight="bold" textAnchor="middle">Origin (Earth)</text>
-
-          {/* Reference Horizontal Base Line */}
-          <line x1="80" y1="130" x2="380" y2="130" stroke="rgba(255,255,255,0.25)" strokeWidth="2" strokeDasharray="4" />
-
-          {/* Target Satellite Node */}
-          <circle cx={targetX} cy={targetY} r="14" fill={isMatch ? "#00e676" : "#FFC107"} stroke="#FFF" strokeWidth="2" />
-          <text x={targetX} y={targetY - 18} fill={isMatch ? "#00e676" : "#FFC107"} fontSize="12" fontWeight="bold" textAnchor="middle">
-            🛰️ Target ({mission.targetDeg}°)
-          </text>
-
-          {/* Aimed Energy Ray Beam */}
+        <svg viewBox="0 0 560 210" className="relative z-10 w-full h-full">
           <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" fill={isMatch ? "#00e676" : "#E040FB"} />
+            <marker id="harbor-arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill={deg === round.targetDeg ? '#4ade80' : '#facc15'} />
             </marker>
           </defs>
-          <line
-            x1="80"
-            y1="130"
-            x2={rayX}
-            y2={rayY}
-            stroke={isMatch ? "#00e676" : "#E040FB"}
-            strokeWidth="5"
-            markerEnd="url(#arrow)"
+
+          <circle cx={cx} cy={cy} r={r} fill="rgba(15, 10, 45, 0.45)" stroke="rgba(56, 189, 248, 0.45)" strokeWidth="1.5" />
+          <circle cx={cx} cy={cy} r={r * 0.68} fill="none" stroke="rgba(255,255,255,0.12)" strokeDasharray="3 4" />
+
+          {Array.from({ length: 24 }, (_, i) => {
+            const a = i * 15;
+            const tr = (a * Math.PI) / 180;
+            const isMajor = a % 90 === 0;
+            const inner = isMajor ? r - 11 : r - 6;
+            return (
+              <g key={a}>
+                <line
+                  x1={cx + inner * Math.cos(tr)}
+                  y1={cy - inner * Math.sin(tr)}
+                  x2={cx + r * Math.cos(tr)}
+                  y2={cy - r * Math.sin(tr)}
+                  stroke={isMajor ? '#38bdf8' : 'rgba(255,255,255,0.35)'}
+                  strokeWidth={isMajor ? 2 : 1}
+                />
+                {isMajor && (
+                  <text
+                    x={cx + (r + 16) * Math.cos(tr)}
+                    y={cy - (r + 16) * Math.sin(tr) + 4}
+                    textAnchor="middle"
+                    fill="#cbd5e1"
+                    fontSize="11"
+                    fontWeight="800"
+                  >
+                    {a}°
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
+          <line x1={cx} y1={cy} x2={cx + r + 14} y2={cy} stroke="#94a3b8" strokeWidth="3" strokeLinecap="round" />
+
+          <circle cx={targetX} cy={targetY} r="7" fill="rgba(74, 222, 128, 0.3)" stroke="#4ade80" strokeWidth="2" strokeDasharray="3 2" />
+          <text x={targetX + (targetX >= cx ? 12 : -12)} y={targetY + 4} textAnchor={targetX >= cx ? 'start' : 'end'} fill="#86efac" fontSize="12" fontWeight="900">
+            🎯 Buoy ({round.targetDeg}°)
+          </text>
+
+          <path
+            d={`M ${cx + arcR} ${cy} A ${arcR} ${arcR} 0 ${largeArc} 0 ${arcEndX} ${arcEndY}`}
+            fill="none"
+            stroke={deg === round.targetDeg ? '#4ade80' : '#facc15'}
+            strokeWidth="3.5"
           />
 
-          {/* Angle Arc Indicator */}
-          <path
-            d={`M ${80 + 35} 130 A 35 35 0 0 0 ${80 + 35 * Math.cos(rad)} ${130 - 35 * Math.sin(rad)}`}
-            fill="none"
-            stroke="#FFD54F"
-            strokeWidth="2"
+          {deg === 90 && (
+            <rect x={cx} y={cy - 14} width="14" height="14" fill="none" stroke="#4ade80" strokeWidth="2" />
+          )}
+
+          <line
+            x1={cx}
+            y1={cy}
+            x2={rayX}
+            y2={rayY}
+            stroke={deg === round.targetDeg ? '#4ade80' : '#facc15'}
+            strokeWidth="4"
+            strokeLinecap="round"
+            markerEnd="url(#harbor-arrow)"
           />
-          <text x="125" y="120" fill="#FFD54F" fontSize="12" fontWeight="bold">{deg}°</text>
+
+          <circle cx={cx} cy={cy} r="6" fill="#facc15" stroke="#0c0424" strokeWidth="2" />
+          <text x={cx - 12} y={cy + 14} fill="#fef08a" fontSize="13" fontWeight="900">V</text>
+
+          <rect x="12" y="10" width="166" height="46" rx="10" fill="rgba(12,4,36,0.88)" stroke="rgba(56,189,248,0.55)" />
+          <text x="22" y="28" fill="#38bdf8" fontSize="11" fontWeight="800">LIVE BEAM ANGLE</text>
+          <text x="22" y="47" fill="#facc15" fontSize="17" fontWeight="900">{deg}° · {liveType}</text>
         </svg>
       </div>
 
-      {/* ── Steppers & Preset Angle Buttons ── */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 'var(--radius-md)', padding: '8px 14px' }}>
-          <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--gold)' }}>Adjust Laser Ray Angle</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      {/* Controls Row — larger text sizes, zero scroll */}
+      <div className="bg-[#120728]/95 border border-purple-400/30 rounded-2xl p-2.5 flex flex-col gap-2 shrink-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs sm:text-sm font-display font-black text-cyan-300 shrink-0">1. Set Angle:</span>
+          <button onClick={() => adjustDeg(-10)} disabled={roundPassed} className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-black cursor-pointer">-10°</button>
+          <button onClick={() => adjustDeg(-1)} disabled={roundPassed} className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-black cursor-pointer">-1°</button>
+          <input
+            type="range"
+            min={5}
+            max={350}
+            value={deg}
+            disabled={roundPassed}
+            onChange={(e) => {
+              setDeg(Number(e.target.value));
+              setFeedback(null);
+            }}
+            className="flex-1 min-w-[110px] accent-amber-400 cursor-pointer"
+            aria-label="Protractor beam angle in degrees"
+          />
+          <button onClick={() => adjustDeg(1)} disabled={roundPassed} className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-black cursor-pointer">+1°</button>
+          <button onClick={() => adjustDeg(10)} disabled={roundPassed} className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-black cursor-pointer">+10°</button>
+          <span className="font-mono font-black text-base text-amber-300 min-w-[48px] text-right">{deg}°</span>
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-xs sm:text-sm font-display font-black text-cyan-300 mr-1">2. Classify:</span>
+          {ANGLE_TYPES.map((type) => (
             <button
-              onClick={() => { sounds.click(); setDeg(d => Math.max(5, d - 5)); }}
-              disabled={isSuccess}
-              style={{ width: 40, height: 40, borderRadius: '50%', background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', fontSize: '1.4rem', cursor: 'pointer', fontWeight: 'bold' }}
-            >-</button>
-            <span style={{ fontSize: '1.35rem', fontWeight: 800, minWidth: 55, textAlign: 'center', color: '#FFF' }}>{deg}°</span>
-            <button
-              onClick={() => { sounds.click(); setDeg(d => Math.min(180, d + 5)); }}
-              disabled={isSuccess}
-              style={{ width: 40, height: 40, borderRadius: '50%', background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', fontSize: '1.4rem', cursor: 'pointer', fontWeight: 'bold' }}
-            >+</button>
+              key={type}
+              disabled={roundPassed}
+              onClick={() => {
+                playClickSound();
+                setSelectedType(type);
+                setFeedback(null);
+              }}
+              className={`px-3 py-1 rounded-full text-xs sm:text-sm font-display font-black border transition cursor-pointer ${
+                selectedType === type
+                  ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md'
+                  : 'bg-white/5 border-white/15 text-slate-200 hover:border-cyan-400/60'
+              }`}
+            >
+              {type}
+            </button>
+          ))}
+
+          <div className="ml-auto">
+            {!roundPassed ? (
+              <button
+                onClick={handleVerify}
+                disabled={!selectedType}
+                className="btn-gold text-xs sm:text-sm font-black py-1.5 px-5 rounded-full cursor-pointer disabled:opacity-40"
+              >
+                Lock Beam ⚓
+              </button>
+            ) : (
+              <button
+                onClick={handleNext}
+                className="btn-gold text-xs sm:text-sm font-black py-1.5 px-5 rounded-full cursor-pointer"
+              >
+                {roundIdx + 1 >= ROUNDS.length ? 'Finish Station B ✓' : 'Next Task →'}
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Preset Angle Quick Chips */}
-        <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
-          {[30, 45, 60, 90, 120, 135, 180].map(val => (
-            <button
-              key={val}
-              onClick={() => { sounds.click(); setDeg(val); }}
-              disabled={isSuccess}
-              style={{
-                padding: '6px 12px',
-                borderRadius: 'var(--radius-pill)',
-                border: deg === val ? '1.5px solid #E040FB' : '1px solid rgba(255,255,255,0.15)',
-                background: deg === val ? 'rgba(224, 64, 251, 0.25)' : 'rgba(255,255,255,0.06)',
-                color: deg === val ? '#FFF' : 'var(--color-text-muted)',
-                fontWeight: 700,
-                fontSize: '0.85rem',
-                cursor: 'pointer'
-              }}
-            >
-              {val}°
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Feedback Banner ── */}
-      {feedback && (
-        <div style={{
-          padding: '10px 14px',
-          borderRadius: 'var(--radius-md)',
-          background: isSuccess ? 'rgba(0,230,118,0.14)' : 'rgba(255,152,0,0.14)',
-          border: `1px solid ${isSuccess ? 'rgba(0,230,118,0.4)' : 'rgba(255,152,0,0.4)'}`,
-          color: '#FFF',
-          fontSize: '0.98rem',
-          fontWeight: 600,
-          textAlign: 'center'
-        }}>
-          {feedback}
-        </div>
-      )}
-
-      {/* ── Bottom Action Button ── */}
-      <div style={{ marginTop: 'auto', paddingTop: 6, display: 'flex', gap: 10 }}>
-        {!isSuccess ? (
-          <Button variant="primary" size="lg" onClick={handleFire} style={{ flex: 1, fontSize: '1.1rem' }}>
-            🚀 Fire Laser Energy Beam
-          </Button>
-        ) : (
-          <Button variant="primary" size="lg" onClick={handleNext} style={{ flex: 1, fontSize: '1.1rem' }}>
-            {round + 1 >= MISSIONS.length ? 'Finish Station B ⭐' : 'Next Mission →'}
-          </Button>
+        {feedback && (
+          <div
+            className={`rounded-xl px-3 py-1 text-xs sm:text-sm font-bold border text-center ${
+              feedback.ok
+                ? 'bg-emerald-950/80 border-emerald-400/60 text-emerald-200'
+                : 'bg-rose-950/80 border-rose-400/60 text-rose-200'
+            }`}
+          >
+            {feedback.text}
+          </div>
         )}
       </div>
     </div>

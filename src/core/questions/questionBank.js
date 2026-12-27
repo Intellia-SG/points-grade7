@@ -183,12 +183,10 @@ function categoryFor(deg) {
   if (deg < 180) return 'Obtuse';
   return 'Reflex';
 }
-// Visual angle diagrams only render legibly up to ~170°, so straight and
-// reflex angles are drawn at a representative (not literal) visual size —
-// the true value always lives in the text label and answer options.
+// Now that AngleDiagram centers the vertex and supports reflex arcs (>180°),
+// pass the true degree value so straight (180°) and reflex (>180°) angles
+// look visually accurate as well as carrying accurate labels.
 function visualDegFor(deg) {
-  if (deg === 180) return 165;
-  if (deg > 180) return 150;
   return deg;
 }
 
@@ -309,6 +307,7 @@ function genQ6(id, worldId, diff) {
   const measureA = randInt(20, 160);
   let measureB = measureA + (Math.random() < 0.5 ? 1 : -1) * randInt(6, spread + 6);
   measureB = Math.max(10, Math.min(170, measureB));
+  if (measureB === measureA) measureB = measureA >= 160 ? measureA - 10 : measureA + 10;
   const correctAnswer = measureA > measureB ? ctx.compareNounA : ctx.compareNounB;
   return {
     id, type: 'compare_angles', world: worldId, difficulty: diff,

@@ -4,7 +4,7 @@ export const JOURNEY_ITEMS = [
   { icon: '🤔', label: 'Wonder', phase: 'wonder' },
   { icon: '📖', label: 'Story', phase: 'story' },
   { icon: '🧪', label: 'Simulate', phase: 'simulate' },
-  { icon: '🎯', label: 'Practice', phase: 'practice' },
+  { icon: '🎯', label: 'Play', phase: 'play' },
   { icon: '📓', label: 'Reflect', phase: 'reflect' },
 ];
 

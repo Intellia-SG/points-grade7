@@ -1,286 +1,316 @@
 // src/features/simulate/simulations/AnglePartnerMission.jsx
-// ☀️ Station C: Solar Mission — Real-world roof angle pairs (Complementary & Supplementary) simulation
+// Station C: Eco-City Angle Pairs — Scroll-free with larger, crisp Grade 7 simulation text.
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import Button from '../../../components/Button.jsx';
-import HintBubble from '../../../components/HintBubble.jsx';
-import { sounds } from '../../../utils/audio.js';
+import solarSceneImg from '../../../assets/sim/solar_scene.jpg';
+import { playClickSound, playCorrectChime, sounds } from '../../../utils/audio.js';
+import { SIM_FEEDBACK_NARRATIONS } from '../../../utils/narration.js';
 
-const MISSIONS = [
+const ROUNDS = [
   {
     id: 1,
-    title: '🏠 Corner Roof Solar Installation',
-    desc: 'Panel 1 is set at 35°. Adjust Panel 2 so together they form a 90° COMPLEMENTARY corner angle to capture morning sun!',
-    fixedAngle: 35,
+    title: '☀️ Rooftop Solar Corner Frame',
+    desc: 'Panel 1 is bolted at 32° inside a 90° corner. Choose the pair rule and solve Panel 2!',
+    fixedAngle: 32,
     targetGoal: 90,
-    pairType: 'Complementary (90°)',
-    defaultPanel2: 40
+    correctRule: 'Complementary (90°)',
+    defaultVal: 40,
   },
   {
     id: 2,
-    title: '☀️ Flat Roof Solar Extension',
-    desc: 'Panel 1 is set at 110°. Adjust Panel 2 so together they form a 180° SUPPLEMENTARY flat line angle to maximize solar intake!',
-    fixedAngle: 110,
+    title: '🛣️ Skybridge Straight Boulevard Ramp',
+    desc: 'Ramp 1 meets a straight 180° edge at 118°. Choose the pair rule and calculate Ramp 2!',
+    fixedAngle: 118,
     targetGoal: 180,
-    pairType: 'Supplementary (180°)',
-    defaultPanel2: 50
+    correctRule: 'Supplementary (180°)',
+    defaultVal: 45,
   },
   {
     id: 3,
-    title: '🏭 Factory Roof Solar Array',
-    desc: 'Panel 1 is set at 55°. Adjust Panel 2 so together they form a 90° COMPLEMENTARY corner angle for peak power generation!',
-    fixedAngle: 55,
+    title: '🪟 Eco-Skylight Brace Support',
+    desc: 'Brace 1 tilts at 47° inside a 90° skylight bracket. Choose the rule and tune Brace 2!',
+    fixedAngle: 47,
     targetGoal: 90,
-    pairType: 'Complementary (90°)',
-    defaultPanel2: 25
-  }
+    correctRule: 'Complementary (90°)',
+    defaultVal: 30,
+  },
 ];
 
-export default function AnglePartnerMission({ onComplete }) {
-  const [round, setRound] = useState(0);
-  const [panel2, setPanel2] = useState(40);
-  const [score, setScore] = useState(0);
-  const [isSuccess, setIsSuccess] = useState(false);
+export default function AnglePartnerMission({ onComplete, playNarration, audioEnabled = true }) {
+  const [roundIdx, setRoundIdx] = useState(0);
+  const [angle2, setAngle2] = useState(40);
+  const [ruleChoice, setRuleChoice] = useState(null);
+  const [roundPassed, setRoundPassed] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
-  const mission = MISSIONS[round];
-  const sum = mission.fixedAngle + panel2;
-  const isMatch = sum === mission.targetGoal;
+  const round = ROUNDS[roundIdx];
+  const sum = round.fixedAngle + angle2;
+  const missingTarget = round.targetGoal - round.fixedAngle;
 
   useEffect(() => {
-    if (mission) {
-      setPanel2(mission.defaultPanel2);
-      setIsSuccess(false);
-      setFeedback(null);
-    }
-  }, [round]);
+    setAngle2(round.defaultVal);
+    setRuleChoice(null);
+    setRoundPassed(false);
+    setFeedback(null);
+  }, [roundIdx, round.defaultVal]);
 
-  if (!mission) return null;
+  const adjustAngle = (delta) => {
+    if (roundPassed) return;
+    playClickSound();
+    setAngle2((v) => Math.max(5, Math.min(175, v + delta)));
+    setFeedback(null);
+  };
 
-  const handleConnect = () => {
-    sounds.click();
-    if (isMatch) {
-      sounds.correct();
-      setIsSuccess(true);
-      setScore(s => s + 1);
-      setFeedback(`🎉 Solar Grid Powered Up! ${mission.fixedAngle}° + ${panel2}° = ${mission.targetGoal}° (${mission.pairType})! Solar output is 100%!`);
+  const handleAudit = () => {
+    playClickSound();
+    const ruleOk = ruleChoice === round.correctRule;
+    const angleOk = sum === round.targetGoal;
+
+    if (ruleOk && angleOk) {
+      playCorrectChime();
+      setRoundPassed(true);
+      setFeedback({
+        ok: true,
+        text: `✓ Structural Audit Passed! ${round.fixedAngle}° + ${angle2}° = ${round.targetGoal}° (${round.correctRule}).`,
+      });
+      if (roundIdx === ROUNDS.length - 1 && audioEnabled) {
+        playNarration?.(SIM_FEEDBACK_NARRATIONS.stationCComplete);
+      }
+    } else if (!ruleOk) {
+      sounds.wrong();
+      setFeedback({
+        ok: false,
+        text: `Check the frame shape! Is the total goal a 90° square corner (Complementary) or a 180° straight line (Supplementary)?`,
+      });
+      if (audioEnabled) playNarration?.(SIM_FEEDBACK_NARRATIONS.tryAdjust);
     } else {
       sounds.wrong();
-      setIsSuccess(false);
-      const diff = mission.targetGoal - sum;
-      if (diff > 0) {
-        setFeedback(`⚠️ Solar grid offline! Current total is ${sum}°, which is ${diff}° below the ${mission.targetGoal}° target. Increase Panel 2 angle!`);
-      } else {
-        setFeedback(`⚠️ Solar grid offline! Current total is ${sum}°, which is ${Math.abs(diff)}° above the ${mission.targetGoal}° target. Decrease Panel 2 angle!`);
-      }
+      const diff = round.targetGoal - sum;
+      setFeedback({
+        ok: false,
+        text: `Currently ${round.fixedAngle}° + ${angle2}° = ${sum}°. You need ${round.targetGoal}° (${diff > 0 ? `add ${diff}°` : `subtract ${Math.abs(diff)}°`}).`,
+      });
+      if (audioEnabled) playNarration?.(SIM_FEEDBACK_NARRATIONS.tryAdjust);
     }
   };
 
   const handleNext = () => {
-    if (round + 1 >= MISSIONS.length) {
-      onComplete?.(score + (isSuccess ? 1 : 0));
+    playClickSound();
+    if (roundIdx + 1 >= ROUNDS.length) {
+      onComplete?.();
     } else {
-      setRound(r => r + 1);
+      setRoundIdx((i) => i + 1);
     }
   };
 
-  const pct = Math.min(100, Math.max(0, Math.round((sum / mission.targetGoal) * 100)));
+  const vx = 280;
+  const vy = 160;
+  const len = 114;
+  const rad1 = (round.fixedAngle * Math.PI) / 180;
+  const radSum = (sum * Math.PI) / 180;
+  const radGoal = (round.targetGoal * Math.PI) / 180;
 
-  // Angle math for roof visual (Origin at x=200, y=120)
-  const rad1 = (mission.fixedAngle * Math.PI) / 180;
-  const p1X = 200 - 110 * Math.cos(rad1);
-  const p1Y = 120 - 110 * Math.sin(rad1);
+  const p1x = vx + len * Math.cos(rad1);
+  const p1y = vy - len * Math.sin(rad1);
+  const p2x = vx + len * Math.cos(radSum);
+  const p2y = vy - len * Math.sin(radSum);
+  const goalX = vx + (len + 10) * Math.cos(radGoal);
+  const goalY = vy - (len + 10) * Math.sin(radGoal);
 
-  const rad2 = ((mission.fixedAngle + panel2) * Math.PI) / 180;
-  const p2X = 200 - 110 * Math.cos(rad2);
-  const p2Y = 120 - 110 * Math.sin(rad2);
+  const r1 = 44;
+  const r2 = 62;
+  const arc1End = { x: vx + r1 * Math.cos(rad1), y: vy - r1 * Math.sin(rad1) };
+  const arc2Start = { x: vx + r2 * Math.cos(rad1), y: vy - r2 * Math.sin(rad1) };
+  const arc2End = { x: vx + r2 * Math.cos(radSum), y: vy - r2 * Math.sin(radSum) };
+
+  const isExact = sum === round.targetGoal;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', flex: 1, gap: 12 }}>
-      {/* ── Top Scenario Box ── */}
-      <div style={{
-        background: 'rgba(255, 255, 255, 0.04)',
-        border: '1.5px solid rgba(255, 255, 255, 0.12)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '12px 16px',
-        display: 'flex',
-        justify: 'space-between',
-        alignItems: 'center',
-        gap: 12
-      }}>
-        <div>
-          <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--gold)', fontFamily: 'var(--font-display)', marginBottom: 3 }}>
-            {mission.title}
-          </div>
-          <div style={{ fontSize: '0.98rem', color: 'var(--color-text-muted)', lineHeight: 1.35 }}>
-            {mission.desc}
-          </div>
+    <div className="w-full h-full flex flex-col justify-between gap-2 text-white select-none overflow-hidden">
+      {/* Top Scenario & Equation Strip */}
+      <div className="bg-[#120728]/95 border border-purple-400/30 rounded-xl px-3.5 py-2 flex items-center justify-between gap-3 shrink-0">
+        <div className="min-w-0">
+          <div className="font-display font-black text-sm sm:text-base text-amber-300">{round.title}</div>
+          <p className="text-xs sm:text-sm text-slate-100 font-bold leading-snug">{round.desc}</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-          <span style={{ fontSize: '0.9rem', fontWeight: 700, padding: '4px 10px', background: 'rgba(255,193,7,0.15)', border: '1px solid rgba(255,193,7,0.3)', borderRadius: 'var(--radius-pill)', color: 'var(--gold)' }}>
-            🎯 {round + 1}/{MISSIONS.length}
-          </span>
-          <span style={{ fontSize: '0.9rem', fontWeight: 700, padding: '4px 10px', background: 'rgba(0,230,118,0.15)', border: '1px solid rgba(0,230,118,0.3)', borderRadius: 'var(--radius-pill)', color: '#00e676' }}>
-            ⭐ {score}
-          </span>
+        <div className="flex items-center gap-2 shrink-0 bg-black/40 border border-white/15 rounded-xl px-3 py-1 font-mono text-sm sm:text-base font-black">
+          <span className="text-amber-300">{round.fixedAngle}°</span>
+          <span className="text-slate-400">+</span>
+          <span className="text-cyan-300">{angle2}°</span>
+          <span className="text-slate-400">=</span>
+          <span className={isExact ? 'text-emerald-400' : 'text-rose-300'}>{sum}°</span>
         </div>
       </div>
 
-      {/* ── Formula Cards Display Row ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 24px 1fr 24px 1fr', alignItems: 'center', gap: 6, textAlign: 'center' }}>
-        <div style={{ background: 'rgba(255, 152, 0, 0.25)', border: '1.5px solid rgba(255, 183, 77, 0.4)', borderRadius: 'var(--radius-md)', padding: '10px 8px' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Panel 1</div>
-          <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#FFB74D', fontFamily: 'var(--font-display)', marginTop: 2 }}>{mission.fixedAngle}°</div>
-        </div>
-        <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--color-text-muted)' }}>+</div>
-        <div style={{ background: 'rgba(33, 150, 243, 0.25)', border: '1.5px solid rgba(100, 181, 246, 0.4)', borderRadius: 'var(--radius-md)', padding: '10px 8px' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Panel 2</div>
-          <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#80D8FF', fontFamily: 'var(--font-display)', marginTop: 2 }}>{panel2}°</div>
-        </div>
-        <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--color-text-muted)' }}>=</div>
-        <div style={{ background: isMatch ? 'rgba(0, 230, 118, 0.25)' : 'rgba(239, 83, 80, 0.25)', border: `1.5px solid ${isMatch ? '#00e676' : '#ef5350'}`, borderRadius: 'var(--radius-md)', padding: '10px 8px' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total (Goal: {mission.targetGoal}°)</div>
-          <div style={{ fontSize: '1.4rem', fontWeight: 800, color: isMatch ? '#00e676' : '#FF8A80', fontFamily: 'var(--font-display)', marginTop: 2 }}>{sum}°</div>
-        </div>
-      </div>
+      {/* Interactive Eco-City Backdrop + Angle Pair SVG */}
+      <div className="relative rounded-2xl overflow-hidden border-2 border-cyan-400/40 flex-1 min-h-[140px] bg-[#090418]">
+        <img
+          src={solarSceneImg}
+          alt="Eco-city rooftop overlook at twilight"
+          className="absolute inset-0 w-full h-full object-cover opacity-80"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#090418]/75 via-[#090418]/20 to-[#090418]/45" />
 
-      {/* ── Progress Bar ── */}
-      <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: 'var(--radius-md)', padding: '10px 14px', border: '1px solid rgba(255,255,255,0.08)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', fontWeight: 700, color: 'var(--color-text-muted)', marginBottom: 6 }}>
-          <span>Solar Power Progress</span>
-          <span style={{ color: isMatch ? '#00e676' : 'var(--gold)' }}>{sum}° / {mission.targetGoal}° target</span>
-        </div>
-        <div style={{ height: 14, background: 'rgba(255,255,255,0.1)', borderRadius: 7, overflow: 'hidden' }}>
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${pct}%` }}
-            transition={{ type: 'spring', stiffness: 120 }}
-            style={{
-              height: '100%',
-              background: isMatch ? 'linear-gradient(90deg, #00e676, #69f0ae)' : 'linear-gradient(90deg, #FF9800, #F57C00)',
-              borderRadius: 7
-            }}
+        <svg viewBox="0 0 560 210" className="relative z-10 w-full h-full">
+          <line x1={vx - (round.targetGoal === 180 ? 130 : 20)} y1={vy} x2={vx + 132} y2={vy} stroke="#94a3b8" strokeWidth="3.5" strokeLinecap="round" />
+
+          <line
+            x1={vx}
+            y1={vy}
+            x2={goalX}
+            y2={goalY}
+            stroke="rgba(74, 222, 128, 0.55)"
+            strokeWidth="2.5"
+            strokeDasharray="6 5"
           />
-        </div>
-      </div>
+          <text
+            x={round.targetGoal === 90 ? vx + 10 : goalX}
+            y={round.targetGoal === 90 ? goalY + 8 : goalY - 12}
+            textAnchor={round.targetGoal === 90 ? 'start' : 'middle'}
+            fill="#86efac"
+            fontSize="12"
+            fontWeight="900"
+          >
+            Target ({round.targetGoal}°)
+          </text>
 
-      {/* ── Interactive Roof & Solar SVG Canvas ── */}
-      <div style={{
-        background: 'radial-gradient(ellipse at top, #1a237e 0%, #0d47a1 60%, #00102a 100%)',
-        border: '1.5px solid rgba(255,255,255,0.15)',
-        borderRadius: 'var(--radius-lg)',
-        height: 165,
-        position: 'relative',
-        overflow: 'hidden'
-      }}>
-        <svg width="100%" height="100%" viewBox="0 0 450 165">
-          {/* Sun Graphic */}
-          <circle cx="380" cy="35" r="22" fill="#FFD54F" stroke="#FFF" strokeWidth="2" />
-          {isMatch && (
-            <>
-              <line x1="380" y1="5" x2="380" y2="0" stroke="#FFD54F" strokeWidth="3" />
-              <line x1="380" y1="65" x2="380" y2="70" stroke="#FFD54F" strokeWidth="3" />
-              <line x1="350" y1="35" x2="345" y2="35" stroke="#FFD54F" strokeWidth="3" />
-              <line x1="410" y1="35" x2="415" y2="35" stroke="#FFD54F" strokeWidth="3" />
-            </>
+          {round.targetGoal === 90 && (
+            <rect x={vx} y={vy - 16} width="16" height="16" fill="none" stroke="#86efac" strokeWidth="2" />
           )}
 
-          {/* Building & Roof Structure */}
-          <rect x="120" y="115" width="160" height="50" fill="#37474F" stroke="#78909C" strokeWidth="2" />
-          <line x1="80" y1="120" x2="320" y2="120" stroke="#FFF" strokeWidth="3" />
+          <line x1={vx} y1={vy} x2={p1x} y2={p1y} stroke="#fbbf24" strokeWidth="4.5" strokeLinecap="round" />
+          <path
+            d={`M ${vx + r1} ${vy} A ${r1} ${r1} 0 0 0 ${arc1End.x} ${arc1End.y}`}
+            fill="none"
+            stroke="#fbbf24"
+            strokeWidth="3"
+          />
 
-          {/* Vertex Point */}
-          <circle cx="200" cy="120" r="7" fill="#FFC107" stroke="#FFF" strokeWidth="2" />
+          <line
+            x1={vx}
+            y1={vy}
+            x2={p2x}
+            y2={p2y}
+            stroke={isExact ? '#4ade80' : '#38bdf8'}
+            strokeWidth="4.5"
+            strokeLinecap="round"
+          />
+          <path
+            d={`M ${arc2Start.x} ${arc2Start.y} A ${r2} ${r2} 0 ${angle2 > 180 ? 1 : 0} 0 ${arc2End.x} ${arc2End.y}`}
+            fill="none"
+            stroke={isExact ? '#4ade80' : '#38bdf8'}
+            strokeWidth="3"
+          />
 
-          {/* Panel 1 Solar Ray (Orange) */}
-          <line x1="200" y1="120" x2={p1X} y2={p1Y} stroke="#FFB74D" strokeWidth="6" strokeLinecap="round" />
-          <text x={p1X - 10} y={p1Y - 8} fill="#FFB74D" fontSize="12" fontWeight="bold">Panel 1 ({mission.fixedAngle}°)</text>
+          <text
+            x={vx + 68 * Math.cos(rad1 / 2)}
+            y={vy - 68 * Math.sin(rad1 / 2) + 4}
+            textAnchor="middle"
+            fill="#fef08a"
+            fontSize="14"
+            fontWeight="900"
+          >
+            {round.fixedAngle}°
+          </text>
+          <text
+            x={vx + 86 * Math.cos(((round.fixedAngle + angle2 / 2) * Math.PI) / 180)}
+            y={vy - 86 * Math.sin(((round.fixedAngle + angle2 / 2) * Math.PI) / 180) + 4}
+            textAnchor="middle"
+            fill={isExact ? '#86efac' : '#7dd3fc'}
+            fontSize="14"
+            fontWeight="900"
+          >
+            {angle2}°
+          </text>
 
-          {/* Panel 2 Solar Ray (Blue) */}
-          <line x1="200" y1="120" x2={p2X} y2={p2Y} stroke="#80D8FF" strokeWidth="6" strokeLinecap="round" />
-          <text x={p2X + 8} y={p2Y - 8} fill="#80D8FF" fontSize="12" fontWeight="bold">Panel 2 ({panel2}°)</text>
+          <circle cx={vx} cy={vy} r="6" fill="#facc15" stroke="#0c0424" strokeWidth="2" />
 
-          {/* Total Arc */}
-          <text x="200" y="90" fill={isMatch ? "#00e676" : "#FFC107"} fontSize="14" fontWeight="bold" textAnchor="middle">
-            {sum}° {isMatch ? '✅' : ''}
+          <rect x="12" y="10" width="176" height="46" rx="10" fill="rgba(12,4,36,0.88)" stroke="rgba(168,85,247,0.5)" />
+          <text x="22" y="28" fill="#cbd5e1" fontSize="11" fontWeight="800">TASK {roundIdx + 1} OF {ROUNDS.length}</text>
+          <text x="22" y="47" fill={isExact ? '#4ade80' : '#facc15'} fontSize="15" fontWeight="900">
+            Sum: {sum}° / {round.targetGoal}°
           </text>
         </svg>
       </div>
 
-      {/* ── Stepper & Angle Selector ── */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 'var(--radius-md)', padding: '8px 14px' }}>
-          <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#80D8FF' }}>Adjust Panel 2 Angle</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button
-              onClick={() => { sounds.click(); setPanel2(p => Math.max(5, p - 5)); }}
-              disabled={isSuccess}
-              style={{ width: 40, height: 40, borderRadius: '50%', background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', fontSize: '1.4rem', cursor: 'pointer', fontWeight: 'bold' }}
-            >-</button>
-            <span style={{ fontSize: '1.35rem', fontWeight: 800, minWidth: 55, textAlign: 'center', color: '#FFF' }}>{panel2}°</span>
-            <button
-              onClick={() => { sounds.click(); setPanel2(p => Math.min(180, p + 5)); }}
-              disabled={isSuccess}
-              style={{ width: 40, height: 40, borderRadius: '50%', background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', fontSize: '1.4rem', cursor: 'pointer', fontWeight: 'bold' }}
-            >+</button>
+      {/* Bottom Interactive Controls — larger text sizes, zero scroll */}
+      <div className="bg-[#120728]/95 border border-purple-400/30 rounded-2xl p-2.5 flex flex-col gap-2 shrink-0">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-xs sm:text-sm font-display font-black text-cyan-300">1. Pair Rule:</span>
+            {['Complementary (90°)', 'Supplementary (180°)'].map((rule) => (
+              <button
+                key={rule}
+                disabled={roundPassed}
+                onClick={() => {
+                  playClickSound();
+                  setRuleChoice(rule);
+                  setFeedback(null);
+                }}
+                className={`px-3 py-1 rounded-full text-xs sm:text-sm font-display font-black border transition cursor-pointer ${
+                  ruleChoice === rule
+                    ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md'
+                    : 'bg-white/5 border-white/15 text-slate-200 hover:border-cyan-400/60'
+                }`}
+              >
+                {rule}
+              </button>
+            ))}
           </div>
+
+          <span className="text-xs sm:text-sm font-mono font-bold text-slate-200">
+            {round.targetGoal}° − {round.fixedAngle}° = ?
+          </span>
         </div>
 
-        {/* Quick Partner Options */}
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-          {[
-            mission.targetGoal - mission.fixedAngle,
-            mission.targetGoal - mission.fixedAngle - 10,
-            mission.targetGoal - mission.fixedAngle + 15,
-            mission.targetGoal - mission.fixedAngle + 25
-          ].filter(v => v > 0).map(val => (
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs sm:text-sm font-display font-black text-cyan-300 shrink-0">2. Angle 2:</span>
+          <button onClick={() => adjustAngle(-5)} disabled={roundPassed} className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-black cursor-pointer">-5°</button>
+          <button onClick={() => adjustAngle(-1)} disabled={roundPassed} className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-black cursor-pointer">-1°</button>
+          <input
+            type="range"
+            min={5}
+            max={175}
+            value={angle2}
+            disabled={roundPassed}
+            onChange={(e) => {
+              setAngle2(Number(e.target.value));
+              setFeedback(null);
+            }}
+            className="flex-1 min-w-[110px] accent-cyan-400 cursor-pointer"
+            aria-label="Partner angle in degrees"
+          />
+          <button onClick={() => adjustAngle(1)} disabled={roundPassed} className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-black cursor-pointer">+1°</button>
+          <button onClick={() => adjustAngle(5)} disabled={roundPassed} className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-black cursor-pointer">+5°</button>
+          <span className="font-mono font-black text-base text-cyan-300 min-w-[46px] text-right">{angle2}°</span>
+
+          {!roundPassed ? (
             <button
-              key={val}
-              onClick={() => { sounds.click(); setPanel2(val); }}
-              disabled={isSuccess}
-              style={{
-                padding: '6px 14px',
-                borderRadius: 'var(--radius-pill)',
-                border: panel2 === val ? '1.5px solid #80D8FF' : '1px solid rgba(255,255,255,0.15)',
-                background: panel2 === val ? 'rgba(128, 216, 255, 0.25)' : 'rgba(255,255,255,0.06)',
-                color: panel2 === val ? '#FFF' : 'var(--color-text-muted)',
-                fontWeight: 700,
-                fontSize: '0.88rem',
-                cursor: 'pointer'
-              }}
+              onClick={handleAudit}
+              disabled={!ruleChoice}
+              className="btn-gold text-xs sm:text-sm font-black py-1.5 px-5 rounded-full cursor-pointer disabled:opacity-40 ml-auto"
             >
-              {val}°
+              Audit Structure ✓
             </button>
-          ))}
+          ) : (
+            <button
+              onClick={handleNext}
+              className="btn-gold text-xs sm:text-sm font-black py-1.5 px-5 rounded-full cursor-pointer ml-auto"
+            >
+              {roundIdx + 1 >= ROUNDS.length ? `Finish Station C ✓` : `Next (${missingTarget}° solved!) →`}
+            </button>
+          )}
         </div>
-      </div>
 
-      {/* ── Feedback Banner ── */}
-      {feedback && (
-        <div style={{
-          padding: '10px 14px',
-          borderRadius: 'var(--radius-md)',
-          background: isSuccess ? 'rgba(0,230,118,0.14)' : 'rgba(255,152,0,0.14)',
-          border: `1px solid ${isSuccess ? 'rgba(0,230,118,0.4)' : 'rgba(255,152,0,0.4)'}`,
-          color: '#FFF',
-          fontSize: '0.98rem',
-          fontWeight: 600,
-          textAlign: 'center'
-        }}>
-          {feedback}
-        </div>
-      )}
-
-      {/* ── Bottom Action Button ── */}
-      <div style={{ marginTop: 'auto', paddingTop: 6, display: 'flex', gap: 10 }}>
-        {!isSuccess ? (
-          <Button variant="primary" size="lg" onClick={handleConnect} style={{ flex: 1, fontSize: '1.1rem' }}>
-            ☀️ Connect Solar Roof Grid
-          </Button>
-        ) : (
-          <Button variant="primary" size="lg" onClick={handleNext} style={{ flex: 1, fontSize: '1.1rem' }}>
-            {round + 1 >= MISSIONS.length ? 'Finish Station C ⭐' : 'Next Mission →'}
-          </Button>
+        {feedback && (
+          <div
+            className={`rounded-xl px-3 py-1 text-xs sm:text-sm font-bold border text-center ${
+              feedback.ok
+                ? 'bg-emerald-950/80 border-emerald-400/60 text-emerald-200'
+                : 'bg-rose-950/80 border-rose-400/60 text-rose-200'
+            }`}
+          >
+            {feedback.text}
+          </div>
         )}
       </div>
     </div>

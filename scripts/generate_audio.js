@@ -1,18 +1,19 @@
 // scripts/generate_audio.js
 //
-// Pre-generates all known narration phrases as .mp3 files into
+// Pre-generates all narration phrases with Alice's ElevenLabs voice into
 // public/assets/audio/ and writes src/utils/audioMap.js.
+// Preserves existing valid .mp3 mappings for unchanged phrases and generates
+// any new or modified phrases cleanly.
 //
 // Usage: npm run generate-audio
-// Requires: VITE_ELEVENLABS_API_KEY in .env.local
 
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// ── Load .env.local ────────────────────────────────────────────────────────
 function loadEnv() {
   const envPath = path.join(__dirname, '..', '.env.local');
   if (!fs.existsSync(envPath)) return;
@@ -27,12 +28,7 @@ function loadEnv() {
 loadEnv();
 
 const API_KEY = process.env.VITE_ELEVENLABS_API_KEY;
-if (!API_KEY) {
-  console.error('❌  VITE_ELEVENLABS_API_KEY not set in .env.local');
-  process.exit(1);
-}
-
-const VOICE_ID = 'Xb7hH8MSUJpSbSDYk0k2';
+const VOICE_ID = 'Xb7hH8MSUJpSbSDYk0k2'; // Alice
 const VOICE_MODEL = 'eleven_multilingual_v2';
 const AUDIO_DIR = path.join(__dirname, '..', 'public', 'assets', 'audio');
 const MAP_PATH  = path.join(__dirname, '..', 'src', 'utils', 'audioMap.js');
@@ -47,16 +43,11 @@ const VOICE_SETTINGS = {
   instruction:   { stability: 0.65, similarity_boost: 0.80, style: 0.30 },
 };
 
-// ── Phrases to pre-generate ────────────────────────────────────────────────
-// Every string here must exactly match the text passed to playNarration()
-// in src/utils/narration.js, so audioMap.js lookups succeed at runtime.
-// Generated from the segments actually fired by the app — keep this in
-// sync whenever narration.js changes. Units and symbols are always
-// spelled out in full ("degrees", "centimeters") — never "°" or "cm" —
-// so narration reads naturally instead of stumbling over symbols.
 const phrases = [
-  // WONDER — narrated text is built from each WONDER_QUESTIONS entry
-  // (question + subtext), with symbols and units spelled out in full for speech.
+  // INTRO
+  { text: "Let's join the Geometry Detectives and crack the case of the missing angle!", style: 'encouragement' },
+
+  // WONDER
   { text: "Hmm, I wonder! Aria's kite string has a knot, a taut straight bit between her hands, and a loose end trailing off into the wind. Are these three things the same kind of shape, or different?", style: 'encouragement' },
   { text: 'A point, a line segment, and a ray all look "straight" — but each one is defined by how far it goes!', style: 'thinking' },
   { text: 'Hmm, I wonder! Two rays meet at a point and form an angle of 40 degrees. If the two angles together make a perfect corner, what is the size of the other angle?', style: 'encouragement' },
@@ -67,54 +58,58 @@ const phrases = [
   { text: 'An angle that forms a perfectly straight line is called a straight angle — always 180 degrees!', style: 'thinking' },
   { text: 'Hmm, I wonder! Why do detectives and mathematicians need to know the exact names for points, lines, rays, segments, and angles?', style: 'encouragement' },
   { text: 'From kite strings to constellations, naming shapes precisely is how you describe the world exactly!', style: 'thinking' },
-  // STORY — Aria & Kabir's Geometry Detectives
-  { text: "Aria and Kabir's kite string came tumbling down in a tangle! Looking at the mess on the grass, they noticed knots that were just tiny dots, paths that seemed to go on forever, and short straight bits tied between two hands. Kabir wondered — do all these straight shapes even have different names?", style: 'statement' },
-  { text: "Theta the owl swooped down with the squad's first tool: the Shape Code. A point is just an exact spot, with no length at all. A line goes on forever in both directions, like an endless piece of string. A ray starts at one point and shoots off forever in only one direction, like a beam of sunlight. And a line segment has two definite endpoints, like the kite string tied between your two hands — it's the only one you can actually measure!", style: 'statement' },
-  { text: "When two rays meet at a shared point, said Theta, they form an angle, measured in degrees. A tiny angle is acute, a perfect corner is right, a wide angle is obtuse, a flat straight line is a straight angle, and one that bends all the way around is reflex. Two angles that add up to exactly 90 degrees are complementary, and two that add up to exactly 180 degrees are supplementary — find the missing one by subtracting from 90 or from 180!", style: 'statement' },
-  { text: "With the Shape Code cracked, Aria and Kabir grabbed their notebooks and Theta perched on Kabir's shoulder. Points, lines, rays, segments, and angles were hiding everywhere — from candy canes to constellations. Time to go investigate! Your turn now!", style: 'celebration' },
-  // SIMULATE
-  { text: 'Mission one — Shape Sort Mission! Look at each real-life object and sort it as a point, a line, a ray, or a line segment. Let\u2019s go!', style: 'statement' },
-  { text: 'Mission two — Angle Builder Mission! Pick a rotation to build the exact type of angle Theta asks for, and watch it appear live.', style: 'statement' },
-  { text: "Final mission — Angle Partner Mission! Pick a partner angle so the two angles add up exactly to the target. You've got this!", style: 'statement' },
-  // PRACTICE — correct / wrong feedback
-  { text: 'Excellent! You found it!', style: 'encouragement' },
-  { text: 'Brilliant! Keep going!', style: 'encouragement' },
+
+  // STORY — 3 Sections (A, B, C)
+  { text: "Section A: Points, Lines, Rays, and Line Segments. At twilight in the park, Aria and Kabir stretched a glowing kite string tight between their hands while a lantern beamed into the sky and a straight railway track crossed the valley. Theta the owl explained the Shape Code: a point is an exact spot with zero length; a line segment has two fixed endpoints so you can measure it; a ray starts at one point and shoots endlessly in one direction; and a line goes on forever in both directions!", style: 'statement' },
+  { text: "Section B: Measuring and Classifying All 5 Angles. Down at the harbor, Theta floated a glowing protractor above the pier. Whenever two rays meet at a shared vertex, they form an angle measured in degrees. A sharp turn under 90 degrees is acute; a square crane corner is right at 90 degrees; a wide drawbridge opening between 90 and 180 degrees is obtuse; a flat pier horizon is straight at 180 degrees; and a lighthouse sweep bending past 180 degrees is reflex!", style: 'statement' },
+  { text: "Section C: Complementary and Supplementary Angle Pairs. On the eco-city rooftop, Aria and Kabir inspected how engineers fit angles together cleanly. Two angles sharing a corner that add up to exactly 90 degrees are complementary, like two solar braces inside a right-angle frame. Two angles along a straight rail that add up to exactly 180 degrees are supplementary. Knowing one angle lets you subtract from 90 or 180 degrees to solve the missing partner!", style: 'statement' },
+
+  // SIMULATE — 3 Stations (A, B, C)
+  { text: "Welcome to Station A: Park Geometry Scanner! Click each glowing real-world object in the park image to inspect its endpoints and classify whether it is a point, a line, a ray, or a line segment.", style: 'statement' },
+  { text: "Welcome to Station B: Harbor Angle Lab! Rotate the real-world harbor beam on the protractor to match the target degrees, and classify the angle type before locking it in.", style: 'statement' },
+  { text: "Welcome to Station C: Eco-City Solar and Ramp Engineer! Identify whether the pair is complementary or supplementary, then solve the exact missing angle.", style: 'statement' },
+  { text: "Station A complete! You mastered points, lines, rays, and line segments in the real world.", style: 'celebration' },
+  { text: "Spot on! That Hilltop Star Beacon was classified accurately!", style: 'encouragement' },
+  { text: "Spot on! That Kite String Between Posts was classified accurately!", style: 'encouragement' },
+  { text: "Spot on! That Lighthouse Searchlight Beam was classified accurately!", style: 'encouragement' },
+  { text: "Spot on! That Horizon Railway Track was classified accurately!", style: 'encouragement' },
+  { text: "Station B complete! You calibrated every harbor angle and classified all angle types.", style: 'celebration' },
+  { text: "Station C complete! Every complementary and supplementary structure passed inspection.", style: 'celebration' },
+  { text: "Not quite yet! Check the endpoints, direction, or degree rule carefully and try again.", style: 'thinking' },
+
+  // PRACTICE
+  { text: "Entering Candy Land! Inspect each geometry clue carefully.", style: 'encouragement' },
+  { text: "Entering Starlight Sky! Inspect each geometry clue carefully.", style: 'encouragement' },
+  { text: "Entering Kite Festival! Inspect each geometry clue carefully.", style: 'encouragement' },
+  { text: "Entering City Streets! Inspect each geometry clue carefully.", style: 'encouragement' },
+  { text: "Entering Art Studio! Inspect each geometry clue carefully.", style: 'encouragement' },
+  { text: "Entering Sports Field! Inspect each geometry clue carefully.", style: 'encouragement' },
+  { text: "Entering Robot Workshop! Inspect each geometry clue carefully.", style: 'encouragement' },
+  { text: "Entering Amusement Park! Inspect each geometry clue carefully.", style: 'encouragement' },
+  { text: "Entering Treehouse Adventure! Inspect each geometry clue carefully.", style: 'encouragement' },
+  { text: "Entering Space Station! Inspect each geometry clue carefully.", style: 'encouragement' },
+  { text: "Excellent! You found it!", style: 'encouragement' },
+  { text: "Brilliant! Keep going!", style: 'encouragement' },
   { text: "That's exactly right! Well done!", style: 'encouragement' },
-  { text: 'Not quite, but good try! Remember to look carefully at the shape or angle.', style: 'thinking' },
-  { text: 'Almost! Double-check whether it\u2019s acute, right, obtuse, straight, or reflex and try again.', style: 'thinking' },
-  // PRACTICE — Boss Battle
-  { text: 'The Boss Battle begins! Answer the questions correctly to defeat the boss and claim your Angle Master trophy!', style: 'emphasis' },
-  { text: 'You defeated the boss! The Golden Protractor Trophy is yours!', style: 'celebration' },
-  // INTRO / reserved — not currently narrated on-screen, but pre-generated
-  // for future use (e.g. if IntroScreen narration is wired in later).
-  { text: "Let's join the Geometry Detectives and crack the case of the missing angle!", style: 'encouragement' },
+  { text: "Not quite, but good try! Remember to look carefully at the shape or angle.", style: 'thinking' },
+  { text: "Almost! Double-check whether it’s acute, right, obtuse, straight, or reflex and try again.", style: 'thinking' },
+  { text: "The Boss Battle begins! Answer the questions correctly to defeat the boss and claim your Angle Master trophy!", style: 'emphasis' },
+  { text: "You defeated the boss! The Golden Protractor Trophy is yours!", style: 'celebration' },
+
+  // REFLECT
+  { text: "Reflect Phase! Answer three quick detective questions with Theta the owl to earn your Master Angle Detective certificate.", style: 'statement' },
+  { text: "Congratulations! You completed the Geometry Detectives quest and mastered points, lines, rays, segments, and angles!", style: 'celebration' },
 ];
 
-
-// ── Helpers ───────────────────────────────────────────────────────────────
-function slugify(text) {
-  return text
+function hashedFilename(text) {
+  const hash = crypto.createHash('md5').update(text).digest('hex').slice(0, 10);
+  const slug = text
     .toLowerCase()
     .replace(/[^a-z0-9 ]/g, '')
     .trim()
     .replace(/\s+/g, '_')
-    .slice(0, 55);
-}
-
-// ── CLI args ──────────────────────────────────────────────────────────────
-// node scripts/generate_audio.js --index 4
-// node scripts/generate_audio.js --text "Hello there!" --style celebration
-// node scripts/generate_audio.js --list                (show all phrases + indices)
-function parseArgs() {
-  const args = process.argv.slice(2);
-  const out = {};
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--index') out.index = parseInt(args[++i], 10);
-    if (args[i] === '--text') out.text = args[++i];
-    if (args[i] === '--style') out.style = args[++i];
-    if (args[i] === '--list') out.list = true;
-  }
-  return out;
+    .slice(0, 42);
+  return `audio_${slug}_${hash}.mp3`;
 }
 
 async function generateAudio(text, style) {
@@ -132,57 +127,48 @@ async function generateAudio(text, style) {
   return Buffer.from(buf);
 }
 
-// ── Main ──────────────────────────────────────────────────────────────────
 (async () => {
   fs.mkdirSync(AUDIO_DIR, { recursive: true });
-  const { index, text: cliText, style: cliStyle, list } = parseArgs();
 
-  if (list) {
-    phrases.forEach((p, i) => console.log(`[${i}] (${p.style}) ${p.text.slice(0, 70)}…`));
-    return;
-  }
-
-  if (cliText) {
-    const style = cliStyle || 'statement';
-    const filename = `audio_${slugify(cliText)}.mp3`;
-    const filePath = path.join(AUDIO_DIR, filename);
-    console.log(`🎙  Generating single statement (${style}): "${cliText.slice(0, 60)}…"`);
-    const buf = await generateAudio(cliText, style);
-    fs.writeFileSync(filePath, buf);
-    console.log(`✅  Saved: public/assets/audio/${filename}`);
-    return;
-  }
-
-  if (Number.isInteger(index)) {
-    const phrase = phrases[index];
-    if (!phrase) {
-      console.error(`❌  No phrase at index ${index}. Run with --list to see valid indices.`);
-      return;
+  // Load existing audioMap so unchanged phrases keep their existing .mp3
+  let existingMap = {};
+  if (fs.existsSync(MAP_PATH)) {
+    try {
+      const modUrl = `file://${MAP_PATH.replace(/\\/g, '/')}?t=${Date.now()}`;
+      const mod = await import(modUrl);
+      existingMap = mod.audioMap || {};
+    } catch {
+      existingMap = {};
     }
-    const filename = `audio_${slugify(phrase.text)}_${index}.mp3`;
-    const filePath = path.join(AUDIO_DIR, filename);
-    console.log(`🎙  Generating [${index}] ${phrase.style}: "${phrase.text.slice(0, 60)}…"`);
-    const buf = await generateAudio(phrase.text, phrase.style);
-    fs.writeFileSync(filePath, buf);
-    console.log(`✅  Saved: public/assets/audio/${filename}`);
-    console.log(`ℹ️   This single run does NOT rewrite audioMap.js — run without flags to regenerate the full map.`);
-    return;
   }
 
-  // No flags: full batch generation
   const audioMapEntries = [];
   let generated = 0;
 
   for (let i = 0; i < phrases.length; i++) {
     const { text, style } = phrases[i];
-    const filename = `audio_${slugify(text)}_${i}.mp3`;
+    const existingRel = existingMap[text];
+    if (existingRel) {
+      const existingAbs = path.join(__dirname, '..', 'public', existingRel.replace(/^\//, ''));
+      if (fs.existsSync(existingAbs) && fs.statSync(existingAbs).size > 500) {
+        audioMapEntries.push([text, existingRel]);
+        console.log(`⏭  Reusing existing: ${path.basename(existingAbs)}`);
+        continue;
+      }
+    }
+
+    const filename = hashedFilename(text);
     const filePath = path.join(AUDIO_DIR, filename);
     const assetPath = `assets/audio/${filename}`;
 
-    audioMapEntries.push([text, assetPath]);
+    if (fs.existsSync(filePath) && fs.statSync(filePath).size > 500) {
+      audioMapEntries.push([text, assetPath]);
+      console.log(`⏭  Cached on disk: ${filename}`);
+      continue;
+    }
 
-    if (fs.existsSync(filePath)) {
-      console.log(`⏭  Skipping (exists): ${filename}`);
+    if (!API_KEY) {
+      console.warn(`⚠️  Missing VITE_ELEVENLABS_API_KEY; skipped generating: "${text.slice(0, 48)}…"`);
       continue;
     }
 
@@ -190,9 +176,10 @@ async function generateAudio(text, style) {
       process.stdout.write(`🎙  Generating [${i + 1}/${phrases.length}] ${style}: "${text.slice(0, 48)}…" `);
       const buf = await generateAudio(text, style);
       fs.writeFileSync(filePath, buf);
+      audioMapEntries.push([text, assetPath]);
       console.log(`✓ ${filename}`);
       generated++;
-      await new Promise((r) => setTimeout(r, 400));
+      await new Promise((r) => setTimeout(r, 350));
     } catch (err) {
       console.error(`\n❌  Failed: ${err.message}`);
     }
@@ -207,6 +194,5 @@ ${audioMapEntries.map(([text, p]) => `  ${JSON.stringify(text)}: ${JSON.stringif
 };
 `;
   fs.writeFileSync(MAP_PATH, mapContent);
-
   console.log(`\n✅  Done. Generated ${generated} new files. audioMap.js updated (${audioMapEntries.length} entries).`);
 })();
